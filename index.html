@@ -1279,11 +1279,12 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
   function loadProductsFromSheet(){
     try{
       window.veloriaOnProducts=function(list){
-        if(Array.isArray(list)&&list.length){
-          products=list;
-          saveProducts(products);
-          renderProducts();renderCart();
-        }
+        if(!Array.isArray(list))return;
+        var map={};products.forEach(function(p){map[p.id]=p;});
+        list.forEach(function(p){map[p.id]=p;});
+        var extras=list.filter(function(p){return !DEFAULT_PRODUCTS.some(function(d){return d.id===p.id;});});
+        products=DEFAULT_PRODUCTS.map(function(p){return map[p.id]||p;}).concat(extras);
+        saveProducts(products);renderProducts();renderCart();
       };
       var s=document.createElement('script');
       s.src=SHEET_URL+'?callback=veloriaOnProducts&_='+Date.now();

@@ -1106,7 +1106,8 @@ select option { background:#0d0c0a; color:var(--cream); }
   function sendProductsToSheet(list){
     if(!SHEET_URL)return false;
     try{
-      fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveProducts',products:list})});
+      var extras=list.filter(function(p){return !DEFAULT_PRODUCTS.some(function(d){return d.id===p.id;});});
+      fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveProducts',products:extras,replace:true})});
       return true;
     }catch(e){return false;}
   }
