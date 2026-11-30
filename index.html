@@ -1244,6 +1244,37 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     }catch(e){}
     idbSet('orders',list);
   }
+
+  // Google Sheets / Drive sync (Apps Script Web App)
+  var SHEET_URL='https://script.google.com/macros/s/AKfycbx0UXXllWhuV_KB3aeNznhZZfl3OIkQnLZszhU1iWenNomGD8ppS3XpWoX4F17XpuEBZg/exec';
+  function queueOrderForSheet(order){
+    try{
+      var q=JSON.parse(localStorage.getItem('veloria_order_queue')||'[]');
+      if(!q.some(function(x){return x.id===order.id;}))q.push(order);
+      localStorage.setItem('veloria_order_queue',JSON.stringify(q));
+    }catch(e){}
+  }
+  function unqueueOrderForSheet(id){
+    try{
+      var q=JSON.parse(localStorage.getItem('veloria_order_queue')||'[]');
+      q=q.filter(function(x){return x.id!==id;});
+      localStorage.setItem('veloria_order_queue',JSON.stringify(q));
+    }catch(e){}
+  }
+  function sendOrderToSheet(order){
+    if(!order||!SHEET_URL)return;
+    try{
+      fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(order)})
+        .then(function(){unqueueOrderForSheet(order.id);})
+        .catch(function(){queueOrderForSheet(order);});
+    }catch(e){queueOrderForSheet(order);}
+  }
+  function flushOrderQueue(){
+    try{
+      var q=JSON.parse(localStorage.getItem('veloria_order_queue')||'[]');
+      q.forEach(function(o){sendOrderToSheet(o);});
+    }catch(e){}
+  }
   function hydrateProducts(list){
     if(!Array.isArray(list))return clone(DEFAULT_PRODUCTS);
     return list.map(function(p){
@@ -1391,6 +1422,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     loadAll();renderAll();initReviewsCarousel();$('#year').textContent=new Date().getFullYear();
     idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;renderProducts();renderCart();}});
     idbGet('orders',function(full){if(Array.isArray(full)&&full.length){orders=full;}});
+    flushOrderQueue();
     renderMarquee();
 
     $$('.lang-switch__btn').forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-lang');if(n!==lang)setLanguage(n);});});
@@ -1471,7 +1503,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       if(!pendingOrder)return;
       pendingOrder.id='VLR-'+Date.now();pendingOrder.date=new Date().toISOString();pendingOrder.status='new';
       pendingOrder.payment={method:payMethod,proof:proof,status:'pending'};
-      orders.unshift(pendingOrder);saveOrders(orders);
+      orders.unshift(pendingOrder);saveOrders(orders);sendOrderToSheet(pendingOrder);
       cart=[];save(K.cart,cart);renderCart();
       $('#orderNumber').textContent=I18N[lang].ck_order_no+': '+pendingOrder.id;
       $('#checkoutPayment').style.display='none';$('#checkoutSuccess').style.display='';

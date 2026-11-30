@@ -837,7 +837,7 @@ select option { background:#0d0c0a; color:var(--cream); }
 
       <!-- orders -->
       <section class="panel" id="panel-orders">
-        <div class="panel-head"><div><h2>الطلبات</h2><p>كل الطلبات اللي بتوصل من المتجر</p></div><div class="row-actions"><button type="button" class="btn-mini" id="refreshOrders">تحديث ↻</button><button type="button" class="btn-mini" id="exportOrders">تصدير CSV ⬇</button></div></div>
+        <div class="panel-head"><div><h2>الطلبات</h2><p>كل الطلبات اللي بتوصل من المتجر</p></div><div class="row-actions"><button type="button" class="btn-mini" id="refreshOrders">تحديث ↻</button><button type="button" class="btn-mini" id="exportOrders">تصدير CSV ⬇</button><button type="button" class="btn-mini" id="syncSheetBtn">إرسال للشيت ☁</button></div></div>
         <div class="table-wrap" id="ordersTable"></div>
       </section>
 
@@ -1082,6 +1082,21 @@ select option { background:#0d0c0a; color:var(--cream); }
     }catch(e){}
     idbSet('orders',list);
   }
+
+  // Google Sheets / Drive sync (Apps Script Web App)
+  var SHEET_URL='https://script.google.com/macros/s/AKfycbx0UXXllWhuV_KB3aeNznhZZfl3OIkQnLZszhU1iWenNomGD8ppS3XpWoX4F17XpuEBZg/exec';
+  function sendOrderToSheet(order){
+    if(!order||!SHEET_URL)return false;
+    try{
+      fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(order)});
+      return true;
+    }catch(e){return false;}
+  }
+  function syncAllOrders(){
+    if(!orders.length){showToast('لا توجد طلبات');return;}
+    orders.forEach(function(o){sendOrderToSheet(o);});
+    showToast('تم إرسال الطلبات للشيت ✦');
+  }
   function hydrateProducts(list){
     if(!Array.isArray(list))return clone(DEFAULT_PRODUCTS);
     return list.map(function(p){
@@ -1302,6 +1317,7 @@ select option { background:#0d0c0a; color:var(--cream); }
     $$('[data-goto]').forEach(function(b){b.addEventListener('click',function(){showPanel(b.getAttribute('data-goto'));});});
 
     $('#refreshOrders').addEventListener('click',function(){loadAll();renderOrders();renderStats();showToast('تم تحديث الطلبات');});
+    $('#syncSheetBtn').addEventListener('click',syncAllOrders);
     $('#exportOrders').addEventListener('click',function(){
       var rows=[['رقم الطلب','العميل','الجوال','الإيميل','العنوان','المحافظة','الشحن','طريقة الدفع','المنتجات','الإجمالي','التاريخ']];
       orders.forEach(function(o){
