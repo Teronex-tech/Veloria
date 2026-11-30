@@ -837,7 +837,7 @@ select option { background:#0d0c0a; color:var(--cream); }
 
       <!-- orders -->
       <section class="panel" id="panel-orders">
-        <div class="panel-head"><div><h2>الطلبات</h2><p>كل الطلبات اللي بتوصل من المتجر</p></div><button type="button" class="btn-mini" id="refreshOrders">تحديث ↻</button></div>
+        <div class="panel-head"><div><h2>الطلبات</h2><p>كل الطلبات اللي بتوصل من المتجر</p></div><div class="row-actions"><button type="button" class="btn-mini" id="refreshOrders">تحديث ↻</button><button type="button" class="btn-mini" id="exportOrders">تصدير CSV ⬇</button></div></div>
         <div class="table-wrap" id="ordersTable"></div>
       </section>
 
@@ -1031,16 +1031,56 @@ select option { background:#0d0c0a; color:var(--cream); }
 
   function read(key,fallback){try{var raw=localStorage.getItem(key);if(raw)return JSON.parse(raw);}catch(e){}try{localStorage.setItem(key,JSON.stringify(fallback));}catch(e){}return clone(fallback);}
   function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch(e){}}
+
+  // IndexedDB holds the full catalog (including uploaded images) — no 5MB limit
+  var DB_NAME='veloria_db';
+  function idbOpen(cb){
+    try{
+      var req=indexedDB.open(DB_NAME,1);
+      req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv');};
+      req.onsuccess=function(){cb(req.result);};
+      req.onerror=function(){cb(null);};
+    }catch(e){cb(null);}
+  }
+  function idbSet(key,val,cb){
+    idbOpen(function(db){
+      if(!db){if(cb)cb(false);return;}
+      try{
+        var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(val,key);
+        tx.oncomplete=function(){db.close();if(cb)cb(true);};
+        tx.onerror=function(){db.close();if(cb)cb(false);};
+      }catch(e){db.close();if(cb)cb(false);}
+    });
+  }
+  function idbGet(key,cb){
+    idbOpen(function(db){
+      if(!db){cb(null);return;}
+      try{
+        var tx=db.transaction('kv','readonly');var r=tx.objectStore('kv').get(key);
+        r.onsuccess=function(){cb(r.result||null);};
+        r.onerror=function(){cb(null);};
+        tx.oncomplete=function(){db.close();};
+      }catch(e){db.close();cb(null);}
+    });
+  }
   function saveProducts(list){
     try{
-      var baseIds={};DEFAULT_PRODUCTS.forEach(function(x){baseIds[x.id]=1;});
-      var light=list.map(function(p){
-        var o={id:p.id,name:p.name,cat:p.cat,price:p.price,discount:p.discount,badge:p.badge,image:(typeof p.image==='string'&&p.image.indexOf('data:')===0)?'':p.image};
-        if(!baseIds[p.id]){o.images=p.images||[];o.thumbs=[];}
-        return o;
-      });
+      var light=list.map(function(p){return {id:p.id,name:p.name,cat:p.cat,price:p.price,discount:p.discount,badge:p.badge,image:(typeof p.image==='string'&&p.image.indexOf('data:')===0)?'':p.image};});
       localStorage.setItem(K.products,JSON.stringify(light));
+      localStorage.setItem('veloria_products_rev',String(Date.now()));
     }catch(e){}
+    idbSet('products',list);
+  }
+  function saveOrders(list){
+    try{
+      var light=list.map(function(o){
+        var c=Object.assign({},o);
+        if(c.payment)c.payment=Object.assign({},c.payment,{proof:''});
+        return c;
+      });
+      localStorage.setItem(K.orders,JSON.stringify(light));
+    }catch(e){}
+    idbSet('orders',list);
   }
   function hydrateProducts(list){
     if(!Array.isArray(list))return clone(DEFAULT_PRODUCTS);
@@ -1235,6 +1275,8 @@ select option { background:#0d0c0a; color:var(--cream); }
   function showApp(user){
     $('#loginWrap').style.display='none';$('#app').classList.add('is-ready');$('#adminUser').textContent='مرحباً '+user;
     loadAll();renderAll();
+    idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;renderProducts();}});
+    idbGet('orders',function(full){if(Array.isArray(full)&&full.length){orders=full;renderOrders();renderStats();}});
   }
 
   function init(){
@@ -1260,6 +1302,14 @@ select option { background:#0d0c0a; color:var(--cream); }
     $$('[data-goto]').forEach(function(b){b.addEventListener('click',function(){showPanel(b.getAttribute('data-goto'));});});
 
     $('#refreshOrders').addEventListener('click',function(){loadAll();renderOrders();renderStats();showToast('تم تحديث الطلبات');});
+    $('#exportOrders').addEventListener('click',function(){
+      var rows=[['رقم الطلب','العميل','الجوال','الإيميل','العنوان','المحافظة','الشحن','طريقة الدفع','المنتجات','الإجمالي','التاريخ']];
+      orders.forEach(function(o){
+        rows.push([o.id,o.customer&&o.customer.name,o.customer&&o.customer.phone,o.customer&&o.customer.email,o.customer&&o.customer.address,o.governorate,o.shipping,(o.payment&&o.payment.method)||'',(o.items||[]).map(function(i){return i.name+' x'+i.qty;}).join(' | '),o.total,o.date]);
+      });
+      var csv='\ufeff'+rows.map(function(r){return r.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+      var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='veloria-orders.csv';a.click();
+    });
     $('#refreshPayments').addEventListener('click',function(){loadAll();renderPayments();renderStats();showToast('تم تحديث عمليات الدفع');});
 
     $$('[data-close]').forEach(function(b){b.addEventListener('click',function(){closeModal(b.getAttribute('data-close'));});});
@@ -1324,15 +1374,27 @@ select option { background:#0d0c0a; color:var(--cream); }
       var pd=e.target.closest('[data-product-delete]');if(pd){var id=Number(pd.getAttribute('data-product-delete'));if(confirm('حذف هذا المنتج؟')){products=products.filter(function(x){return x.id!==id;});saveProducts(products);renderProducts();renderStats();showToast('تم حذف المنتج');}return;}
       var ce=e.target.closest('[data-category-edit]');if(ce){openCategory(ce.getAttribute('data-category-edit'));return;}
       var cd=e.target.closest('[data-category-delete]');if(cd){var cid=cd.getAttribute('data-category-delete');if(confirm('حذف الكاتيجوري؟ هتنقل منتجاتها لأول قسم تاني.')){var other=categories.find(function(x){return x.id!==cid;});products.forEach(function(p){if(p.cat===cid&&other)p.cat=other.id;});categories=categories.filter(function(x){return x.id!==cid;});save(K.categories,categories);saveProducts(products);renderCategories();renderProducts();fillCatSelect();showToast('تم حذف الكاتيجوري');}return;}
-      var od=e.target.closest('[data-order-delete]');if(od){var oid=od.getAttribute('data-order-delete');if(confirm('حذف الطلب؟')){orders=orders.filter(function(x){return x.id!==oid;});save(K.orders,orders);renderOrders();renderStats();showToast('تم حذف الطلب');}return;}
+      var od=e.target.closest('[data-order-delete]');if(od){var oid=od.getAttribute('data-order-delete');if(confirm('حذف الطلب؟')){orders=orders.filter(function(x){return x.id!==oid;});saveOrders(orders);renderOrders();renderStats();showToast('تم حذف الطلب');}return;}
       var ov=e.target.closest('[data-order-view],[data-pay-view]');if(ov){openOrder(ov.getAttribute('data-order-view')||ov.getAttribute('data-pay-view'));return;}
     });
 
     document.addEventListener('change',function(e){
       var s=e.target.closest('[data-order-status]');
-      if(s){var o=orders.find(function(x){return x.id===s.getAttribute('data-order-status');});if(o){o.status=s.value;save(K.orders,orders);renderOrders();showToast('تم تحديث حالة الطلب');}return;}
+      if(s){var o=orders.find(function(x){return x.id===s.getAttribute('data-order-status');});if(o){o.status=s.value;saveOrders(orders);renderOrders();showToast('تم تحديث حالة الطلب');}return;}
       var ps=e.target.closest('[data-pay-status]');
-      if(ps){var po=orders.find(function(x){return x.id===ps.getAttribute('data-pay-status');});if(po&&po.payment){po.payment.status=ps.value;save(K.orders,orders);renderPayments();showToast('تم تحديث حالة الدفع');}}
+      if(ps){var po=orders.find(function(x){return x.id===ps.getAttribute('data-pay-status');});if(po&&po.payment){po.payment.status=ps.value;saveOrders(orders);renderPayments();showToast('تم تحديث حالة الدفع');}}
+    });
+
+    // cross-tab sync: only reads storage/IndexedDB, never writes → no refresh loops
+    var syncTimer=null;
+    window.addEventListener('storage',function(e){
+      if(!e.key||e.key.indexOf('veloria_')!==0)return;
+      clearTimeout(syncTimer);
+      syncTimer=setTimeout(function(){
+        loadAll();
+        idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;}});
+        renderAll();
+      },200);
     });
 
     $('#offerEnabled').addEventListener('click',function(){setToggle(this,!this.classList.contains('is-on'));});

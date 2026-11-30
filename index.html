@@ -1193,16 +1193,56 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     if(!Array.isArray(products))products=clone(DEFAULT_PRODUCTS);
   }
   function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch(e){}}
+
+  // IndexedDB holds the full catalog (including uploaded images) — no 5MB limit
+  var DB_NAME='veloria_db';
+  function idbOpen(cb){
+    try{
+      var req=indexedDB.open(DB_NAME,1);
+      req.onupgradeneeded=function(){var db=req.result;if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv');};
+      req.onsuccess=function(){cb(req.result);};
+      req.onerror=function(){cb(null);};
+    }catch(e){cb(null);}
+  }
+  function idbSet(key,val,cb){
+    idbOpen(function(db){
+      if(!db){if(cb)cb(false);return;}
+      try{
+        var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(val,key);
+        tx.oncomplete=function(){db.close();if(cb)cb(true);};
+        tx.onerror=function(){db.close();if(cb)cb(false);};
+      }catch(e){db.close();if(cb)cb(false);}
+    });
+  }
+  function idbGet(key,cb){
+    idbOpen(function(db){
+      if(!db){cb(null);return;}
+      try{
+        var tx=db.transaction('kv','readonly');var r=tx.objectStore('kv').get(key);
+        r.onsuccess=function(){cb(r.result||null);};
+        r.onerror=function(){cb(null);};
+        tx.oncomplete=function(){db.close();};
+      }catch(e){db.close();cb(null);}
+    });
+  }
   function saveProducts(list){
     try{
-      var baseIds={};DEFAULT_PRODUCTS.forEach(function(x){baseIds[x.id]=1;});
-      var light=list.map(function(p){
-        var o={id:p.id,name:p.name,cat:p.cat,price:p.price,discount:p.discount,badge:p.badge,image:(typeof p.image==='string'&&p.image.indexOf('data:')===0)?'':p.image};
-        if(!baseIds[p.id]){o.images=p.images||[];o.thumbs=[];}
-        return o;
-      });
+      var light=list.map(function(p){return {id:p.id,name:p.name,cat:p.cat,price:p.price,discount:p.discount,badge:p.badge,image:(typeof p.image==='string'&&p.image.indexOf('data:')===0)?'':p.image};});
       localStorage.setItem(K.products,JSON.stringify(light));
+      localStorage.setItem('veloria_products_rev',String(Date.now()));
     }catch(e){}
+    idbSet('products',list);
+  }
+  function saveOrders(list){
+    try{
+      var light=list.map(function(o){
+        var c=Object.assign({},o);
+        if(c.payment)c.payment=Object.assign({},c.payment,{proof:''});
+        return c;
+      });
+      localStorage.setItem(K.orders,JSON.stringify(light));
+    }catch(e){}
+    idbSet('orders',list);
   }
   function hydrateProducts(list){
     if(!Array.isArray(list))return clone(DEFAULT_PRODUCTS);
@@ -1349,6 +1389,8 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
 
   function init(){
     loadAll();renderAll();initReviewsCarousel();$('#year').textContent=new Date().getFullYear();
+    idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;renderProducts();renderCart();}});
+    idbGet('orders',function(full){if(Array.isArray(full)&&full.length){orders=full;}});
     renderMarquee();
 
     $$('.lang-switch__btn').forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-lang');if(n!==lang)setLanguage(n);});});
@@ -1429,7 +1471,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       if(!pendingOrder)return;
       pendingOrder.id='VLR-'+Date.now();pendingOrder.date=new Date().toISOString();pendingOrder.status='new';
       pendingOrder.payment={method:payMethod,proof:proof,status:'pending'};
-      orders.unshift(pendingOrder);save(K.orders,orders);
+      orders.unshift(pendingOrder);saveOrders(orders);
       cart=[];save(K.cart,cart);renderCart();
       $('#orderNumber').textContent=I18N[lang].ck_order_no+': '+pendingOrder.id;
       $('#checkoutPayment').style.display='none';$('#checkoutSuccess').style.display='';
@@ -1439,6 +1481,18 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     // customer reviews scroll forever via CSS marquee — see .reviews__track
 
 
+
+    // cross-tab sync: only reads storage/IndexedDB, never writes → no refresh loops
+    var syncTimer=null;
+    window.addEventListener('storage',function(e){
+      if(!e.key||e.key.indexOf('veloria_')!==0)return;
+      clearTimeout(syncTimer);
+      syncTimer=setTimeout(function(){
+        loadAll();
+        idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;}});
+        renderAll();
+      },200);
+    });
 
     var finished=false;function done(){if(finished)return;finished=true;setTimeout(function(){$('#preloader').classList.add('is-done');},350);}
     window.addEventListener('load',done);setTimeout(done,2500);
