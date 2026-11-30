@@ -889,6 +889,11 @@ select option { background:#0d0c0a; color:var(--cream); }
           <p style="color:var(--muted);font-size:13px;line-height:2">dev / 511970<br />admin / veloria2026</p>
           <p style="color:#7d766b;font-size:11px;margin-top:14px">ملاحظة: الدخول هنا محلي في المتصفح (Demo). لو حابب تربطه بسيرفر حقيقي، غيّر دالة الدخول في الكود.</p>
         </div>
+        <div class="offers-box" style="margin-top:16px">
+          <h3 style="color:var(--gold);font-size:15px;margin-bottom:10px">مزامنة المنتجات مع الجوال</h3>
+          <p style="color:var(--muted);font-size:12px;line-height:1.9">اعمل «رفع المنتجات للشيت» بعد كل تعديل عشان كل الأجهزة تشوف نفس المنتجات.</p>
+          <button type="button" class="btn-mini" id="syncProductsBtn" style="margin-top:12px">رفع المنتجات للشيت ☁</button>
+        </div>
         <div class="danger-zone">
           <h3>إعادة ضبط البيانات</h3>
           <p>ترجع المنتجات والكاتيجوريات والعروض للوضع الافتراضي. الطلبات هتتفضل محفوظة.</p>
@@ -1070,6 +1075,7 @@ select option { background:#0d0c0a; color:var(--cream); }
       localStorage.setItem('veloria_products_rev',String(Date.now()));
     }catch(e){}
     idbSet('products',list);
+    sendProductsToSheet(list);
   }
   function saveOrders(list){
     try{
@@ -1096,6 +1102,17 @@ select option { background:#0d0c0a; color:var(--cream); }
     if(!orders.length){showToast('لا توجد طلبات');return;}
     orders.forEach(function(o){sendOrderToSheet(o);});
     showToast('تم إرسال الطلبات للشيت ✦');
+  }
+  function sendProductsToSheet(list){
+    if(!SHEET_URL)return false;
+    try{
+      fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveProducts',products:list})});
+      return true;
+    }catch(e){return false;}
+  }
+  function syncProductsToSheet(){
+    sendProductsToSheet(products);
+    showToast('تم رفع المنتجات للشيت ✦');
   }
   function hydrateProducts(list){
     if(!Array.isArray(list))return clone(DEFAULT_PRODUCTS);
@@ -1318,6 +1335,7 @@ select option { background:#0d0c0a; color:var(--cream); }
 
     $('#refreshOrders').addEventListener('click',function(){loadAll();renderOrders();renderStats();showToast('تم تحديث الطلبات');});
     $('#syncSheetBtn').addEventListener('click',syncAllOrders);
+    $('#syncProductsBtn').addEventListener('click',syncProductsToSheet);
     $('#exportOrders').addEventListener('click',function(){
       var rows=[['رقم الطلب','العميل','الجوال','الإيميل','العنوان','المحافظة','الشحن','طريقة الدفع','المنتجات','الإجمالي','التاريخ']];
       orders.forEach(function(o){

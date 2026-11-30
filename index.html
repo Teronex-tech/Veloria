@@ -1275,6 +1275,21 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       q.forEach(function(o){sendOrderToSheet(o);});
     }catch(e){}
   }
+  // JSONP read of the shared catalog from Google Sheet (works cross-origin)
+  function loadProductsFromSheet(){
+    try{
+      window.veloriaOnProducts=function(list){
+        if(Array.isArray(list)&&list.length){
+          products=list;
+          saveProducts(products);
+          renderProducts();renderCart();
+        }
+      };
+      var s=document.createElement('script');
+      s.src=SHEET_URL+'?callback=veloriaOnProducts&_='+Date.now();
+      document.head.appendChild(s);
+    }catch(e){}
+  }
   function hydrateProducts(list){
     if(!Array.isArray(list))return clone(DEFAULT_PRODUCTS);
     return list.map(function(p){
@@ -1423,6 +1438,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;renderProducts();renderCart();}});
     idbGet('orders',function(full){if(Array.isArray(full)&&full.length){orders=full;}});
     flushOrderQueue();
+    loadProductsFromSheet();
     renderMarquee();
 
     $$('.lang-switch__btn').forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-lang');if(n!==lang)setLanguage(n);});});
