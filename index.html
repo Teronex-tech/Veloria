@@ -1234,7 +1234,10 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
   // JSONP read of the shared catalog from Google Sheet (works cross-origin)
   function loadProductsFromSheet(){
     try{
+      if(!$('#productGrid').children.length)$('#productGrid').innerHTML='<div class="empty-row">جاري تحميل المنتجات ✦</div>';
+      setTimeout(function(){if(!window.__sheetLoaded){products=clone(DEFAULT_PRODUCTS);renderProducts();}},8000);
       window.veloriaOnProducts=function(list){
+        window.__sheetLoaded=true;
         if(!Array.isArray(list)||(!list.length&&!DEFAULT_PRODUCTS.length))return;
         var map={};products.forEach(function(p){map[p.id]=p;});
         list.forEach(function(p){map[p.id]=p;});
@@ -1361,7 +1364,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     updateCheckoutTotals();
   }
 
-  function renderAll(){applyI18n();renderOfferBanner();renderPromises();renderReviews();renderCategories();renderFilters();renderProducts();renderShippingOptions();renderCart();observeReveals();}
+  function renderAll(skipProducts){applyI18n();renderOfferBanner();renderPromises();renderReviews();renderCategories();renderFilters();if(!skipProducts)renderProducts();renderShippingOptions();renderCart();observeReveals();}
 
   function initReviewsCarousel(){
     var track=$('#reviewsTrack');if(!track||!track.children.length)return;
@@ -1388,10 +1391,10 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
   function toggleCart(open){$('#cartDrawer').classList.toggle('is-open',open);$('#cartOverlay').classList.toggle('is-open',open);$('#cartDrawer').setAttribute('aria-hidden',String(!open));syncBodyLock();}
   function toggleCheckout(open){$('#checkoutModal').classList.toggle('is-open',open);$('#checkoutModal').setAttribute('aria-hidden',String(!open));if(open){$('#checkoutFormWrap').style.display='';$('#checkoutPayment').style.display='none';$('#checkoutSuccess').style.display='none';$('#payError').textContent='';}syncBodyLock();}
 
-  function setLanguage(next){lang=next;try{localStorage.setItem(K.lang,lang);}catch(e){}renderAll();}
+  function setLanguage(next){lang=next;try{localStorage.setItem(K.lang,lang);}catch(e){}renderAll(true);}
 
   function init(){
-    loadAll();renderAll();initReviewsCarousel();$('#year').textContent=new Date().getFullYear();
+    loadAll();renderAll(true);initReviewsCarousel();$('#year').textContent=new Date().getFullYear();
     idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;renderProducts();renderCart();}});
     idbGet('orders',function(full){if(Array.isArray(full)&&full.length){orders=full;}});
     flushOrderQueue();
@@ -1495,7 +1498,8 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       syncTimer=setTimeout(function(){
         loadAll();
         idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;}});
-        renderAll();
+        renderAll(true);
+        loadProductsFromSheet();
       },200);
     });
 
