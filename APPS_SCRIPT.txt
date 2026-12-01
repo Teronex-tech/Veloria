@@ -27,14 +27,31 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
     if (d.action === 'saveProducts') {
-      var sh = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
-      sh.clear();
-      (d.products || []).forEach(function (p) {
-        var s = JSON.stringify(p), row = [String(p.id)];
-        for (var i = 0; i < s.length; i += CHUNK) row.push(s.substr(i, CHUNK));
-        sh.appendRow(row);
-      });
+      var sh0 = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
+      sh0.clear();
+      writeProducts(sh0, d.products || []);
       return ok({ status: 'ok', count: (d.products || []).length });
+    }
+
+    if (d.action === 'upsertProduct' && d.product) {
+      var sh1 = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
+      var id = String(d.product.id);
+      var row = findProductRow(sh1, id);
+      if (row) {
+        var last = Math.max(2, sh1.getLastColumn());
+        sh1.getRange(row, 2, 1, last - 1).clearContent();
+        writeProductAt(sh1, row, d.product);
+      } else {
+        writeProductAt(sh1, sh1.getLastRow() + 1, d.product);
+      }
+      return ok({ status: 'ok', action: 'upsert', id: id });
+    }
+
+    if (d.action === 'deleteProduct') {
+      var sh2 = ss.getSheetByName(PRODUCT_SHEET);
+      var row2 = sh2 && findProductRow(sh2, String(d.id));
+      if (row2) sh2.deleteRow(row2);
+      return ok({ status: 'ok', action: 'delete', id: String(d.id) });
     }
 
     var os = ss.getSheetByName(ORDER_SHEET) || ss.insertSheet(ORDER_SHEET);
@@ -53,6 +70,43 @@ function doPost(e) {
   } catch (err) {
     return ok({ status: 'error', message: String(err) });
   }
+}
+
+function safeJson(p) {
+  for (var n = 0; n <= 500; n++) {
+    var o = {};
+    if (n) o.__pad = new Array(n + 1).join(' ');
+    Object.keys(p).forEach(function (k) { o[k] = p[k]; });
+    var s = JSON.stringify(o), bad = false;
+    for (var i = 0; i < s.length; i += CHUNK) {
+      if ('=+-@'.indexOf(s[i]) >= 0) { bad = true; break; }
+    }
+    if (!bad) return s;
+  }
+  return JSON.stringify(p);
+}
+
+function jsonToRow(p) {
+  var s = safeJson(p), row = [String(p.id)];
+  for (var j = 0; j < s.length; j += CHUNK) row.push(s.substr(j, CHUNK));
+  return row;
+}
+
+function writeProducts(sh, products) {
+  products.forEach(function (p) { sh.appendRow(jsonToRow(p)); });
+}
+
+function writeProductAt(sh, row, p) {
+  var rowData = jsonToRow(p);
+  sh.getRange(row, 1, 1, rowData.length).setValues([rowData]);
+}
+
+function findProductRow(sh, id) {
+  var vals = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    if (String(vals[i][0]) === id) return i + 1;
+  }
+  return null;
 }
 
 function ok(o) {
