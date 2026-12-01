@@ -1,0 +1,61 @@
+var ORDER_SHEET = 'Orders';
+var PRODUCT_SHEET = 'Products';
+var CHUNK = 30000;
+
+function doGet(e) {
+  var cb = (e && e.parameter && e.parameter.callback) || 'callback';
+  var list = [];
+  try {
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PRODUCT_SHEET);
+    if (sh && sh.getLastRow() > 0) {
+      sh.getDataRange().getValues().forEach(function (r) {
+        if (!r || !r[0]) return;
+        try {
+          var p = JSON.parse(r.slice(1).join(''));
+          if (p && p.id) list.push(p);
+        } catch (err) {}
+      });
+    }
+  } catch (err) {}
+  return ContentService.createTextOutput(cb + '(' + JSON.stringify(list) + ');')
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+function doPost(e) {
+  try {
+    var d = JSON.parse(e.postData.contents);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (d.action === 'saveProducts') {
+      var sh = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
+      sh.clear();
+      (d.products || []).forEach(function (p) {
+        var s = JSON.stringify(p), row = [String(p.id)];
+        for (var i = 0; i < s.length; i += CHUNK) row.push(s.substr(i, CHUNK));
+        sh.appendRow(row);
+      });
+      return ok({ status: 'ok', count: (d.products || []).length });
+    }
+
+    var os = ss.getSheetByName(ORDER_SHEET) || ss.insertSheet(ORDER_SHEET);
+    if (os.getLastRow() === 0) {
+      os.appendRow(['Order ID','Date','Customer','Phone','Email','Address','Governorate','Shipping','Payment','Items','Total','Status']);
+    }
+    os.appendRow([
+      d.id || '', d.date || '',
+      (d.customer && d.customer.name) || '', (d.customer && d.customer.phone) || '',
+      (d.customer && d.customer.email) || '', (d.customer && d.customer.address) || '',
+      d.governorate || '', d.shipping || 0, (d.payment && d.payment.method) || '',
+      (d.items || []).map(function (i) { return i.name + ' x' + i.qty; }).join(' | '),
+      d.total || 0, 'new'
+    ]);
+    return ok({ status: 'ok' });
+  } catch (err) {
+    return ok({ status: 'error', message: String(err) });
+  }
+}
+
+function ok(o) {
+  return ContentService.createTextOutput(JSON.stringify(o))
+    .setMimeType(ContentService.MimeType.JSON);
+}
