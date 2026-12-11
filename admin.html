@@ -1052,6 +1052,7 @@ select option { background:#0d0c0a; color:var(--cream); }
   function sendProductUpsert(p){sheetPost({action:'upsertProduct',product:p});}
   function sendProductDelete(id){sheetPost({action:'deleteProduct',id:id});}
   function sendProductsReplace(list){sheetPost({action:'saveProducts',replace:true,products:list});}
+  function sendSettingsToSheet(){sheetPost({action:'upsertProduct',product:{id:'__settings__',categories:categories,offers:offers}});}
   function syncProductsToSheet(){
     sendProductsReplace(products);
     showToast('تم رفع المنتجات للشيت ✦');
@@ -1060,15 +1061,21 @@ select option { background:#0d0c0a; color:var(--cream); }
     try{
       window.__sheetLoaded=false;
       $('#productsTable').innerHTML='<div class="empty-row">جاري تحميل المنتجات ✦</div>';
-      setTimeout(function(){if(!window.__sheetLoaded){renderProducts();}},8000);
+      setTimeout(function(){if(!window.__sheetLoaded){renderProducts();}},12000);
       window.veloriaOnProducts=function(list){
         window.__sheetLoaded=true;
         if(!Array.isArray(list)||(!list.length&&!DEFAULT_PRODUCTS.length))return;
+        var settings=list.find(function(x){return x&&String(x.id)==='__settings__';});
+        if(settings){
+          if(Array.isArray(settings.categories)&&settings.categories.length)categories=settings.categories;
+          if(settings.offers&&typeof settings.offers==='object')offers=settings.offers;
+        }
+        var rows=list.filter(function(x){return x&&String(x.id)!=='__settings__';});
         var map={};products.forEach(function(p){map[p.id]=p;});
-        list.forEach(function(p){map[p.id]=p;});
-        var extras=list.filter(function(p){return !DEFAULT_PRODUCTS.some(function(d){return d.id===p.id;});});
+        rows.forEach(function(p){map[p.id]=p;});
+        var extras=rows.filter(function(p){return !DEFAULT_PRODUCTS.some(function(d){return d.id===p.id;});});
         products=DEFAULT_PRODUCTS.map(function(p){return map[p.id]||p;}).concat(extras);
-        saveProducts(products);renderProducts();renderStats();
+        saveProducts(products);saveSettings();renderAll();
       };
       var s=document.createElement('script');
       s.src=SHEET_URL+'?callback=veloriaOnProducts&_='+Date.now();
@@ -1373,7 +1380,7 @@ select option { background:#0d0c0a; color:var(--cream); }
       }else{
         data.id='cat_'+Date.now();categories.push(data);
       }
-      saveSettings();closeModal('categoryModal');renderCategories();renderProducts();fillCatSelect();
+      saveSettings();sendSettingsToSheet();closeModal('categoryModal');renderCategories();renderProducts();fillCatSelect();
       showToast(editingCategory?'تم تعديل الكاتيجوري':'تمت إضافة الكاتيجوري');editingCategory=null;
     });
 
@@ -1381,7 +1388,7 @@ select option { background:#0d0c0a; color:var(--cream); }
       var pe=e.target.closest('[data-product-edit]');if(pe){openProduct(Number(pe.getAttribute('data-product-edit')));return;}
       var pd=e.target.closest('[data-product-delete]');if(pd){var id=Number(pd.getAttribute('data-product-delete'));if(confirm('حذف هذا المنتج؟')){products=products.filter(function(x){return x.id!==id;});saveProducts(products);sendProductDelete(id);renderProducts();renderStats();showToast('تم حذف المنتج');}return;}
       var ce=e.target.closest('[data-category-edit]');if(ce){openCategory(ce.getAttribute('data-category-edit'));return;}
-      var cd=e.target.closest('[data-category-delete]');if(cd){var cid=cd.getAttribute('data-category-delete');if(confirm('حذف الكاتيجوري؟ هتنقل منتجاتها لأول قسم تاني.')){var other=categories.find(function(x){return x.id!==cid;});var moved=products.filter(function(p){return p.cat===cid&&other;}).map(function(p){return p.id;});products.forEach(function(p){if(p.cat===cid&&other)p.cat=other.id;});categories=categories.filter(function(x){return x.id!==cid;});saveSettings();saveProducts(products);moved.forEach(function(id){var p=products.find(function(x){return x.id===id;});if(p)sendProductUpsert(p);});renderCategories();renderProducts();fillCatSelect();showToast('تم حذف الكاتيجوري');}return;}
+      var cd=e.target.closest('[data-category-delete]');if(cd){var cid=cd.getAttribute('data-category-delete');if(confirm('حذف الكاتيجوري؟ هتنقل منتجاتها لأول قسم تاني.')){var other=categories.find(function(x){return x.id!==cid;});var moved=products.filter(function(p){return p.cat===cid&&other;}).map(function(p){return p.id;});products.forEach(function(p){if(p.cat===cid&&other)p.cat=other.id;});categories=categories.filter(function(x){return x.id!==cid;});saveSettings();sendSettingsToSheet();saveProducts(products);moved.forEach(function(id){var p=products.find(function(x){return x.id===id;});if(p)sendProductUpsert(p);});renderCategories();renderProducts();fillCatSelect();showToast('تم حذف الكاتيجوري');}return;}
       var od=e.target.closest('[data-order-delete]');if(od){var oid=od.getAttribute('data-order-delete');if(confirm('حذف الطلب؟')){orders=orders.filter(function(x){return x.id!==oid;});saveOrders(orders);renderOrders();renderStats();showToast('تم حذف الطلب');}return;}
       var ov=e.target.closest('[data-order-view],[data-pay-view]');if(ov){openOrder(ov.getAttribute('data-order-view')||ov.getAttribute('data-pay-view'));return;}
     });
@@ -1397,13 +1404,13 @@ select option { background:#0d0c0a; color:var(--cream); }
     $('#offerBogo').addEventListener('click',function(){setToggle(this,!this.classList.contains('is-on'));});
     $('#saveOffersBtn').addEventListener('click',function(){
       offers={enabled:$('#offerEnabled').classList.contains('is-on'),discount:Number($('#offerDiscount').value)||0,bogo:$('#offerBogo').classList.contains('is-on')};
-      saveSettings();renderOffers();showToast('تم تطبيق العروض على المتجر ✦');
+      saveSettings();sendSettingsToSheet();renderOffers();showToast('تم تطبيق العروض على المتجر ✦');
     });
 
     $('#resetBtn').addEventListener('click',function(){
       if(!confirm('إعادة ضبط المنتجات والكاتيجوريات والعروض؟'))return;
       products=clone(DEFAULT_PRODUCTS);categories=clone(DEFAULT_CATEGORIES);offers=clone(DEFAULT_OFFERS);
-      saveProducts(products);sendProductsReplace(products);saveSettings();saveSettings();
+      saveProducts(products);sendProductsReplace(products);saveSettings();sendSettingsToSheet();
       renderAll();showToast('تمت إعادة الضبط');
     });
 

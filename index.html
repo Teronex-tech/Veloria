@@ -415,6 +415,10 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
 .product-card__media { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #0a0908; }
 .product-card__img { width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease), filter .6s; }
 .product-card:hover .product-card__img { transform: scale(1.08); filter: brightness(1.12); }
+.skeleton-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:22px; }
+.skeleton-card { height:360px; border:1px solid var(--line); border-radius:4px; background:linear-gradient(100deg,#0d0c0a 30%,#1b1711 50%,#0d0c0a 70%); background-size:200% 100%; animation:skel 1.4s linear infinite; }
+@keyframes skel { to { background-position:-200% 0; } }
+@media (max-width:900px){ .skeleton-grid { grid-template-columns:repeat(2,1fr); } }
 .product-card__thumbs { display:flex; gap:6px; padding:9px 10px 0; overflow-x:auto; scrollbar-width:none; }
 .product-card__thumbs::-webkit-scrollbar { display:none; }
 .product-card__thumb { width:34px; height:42px; object-fit:cover; border:1px solid var(--line); border-radius:2px; cursor:pointer; opacity:.6; transition:all .3s; flex:0 0 auto; }
@@ -1175,16 +1179,22 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
   // JSONP read of the shared catalog from Google Sheet (works cross-origin)
   function loadProductsFromSheet(){
     try{
-      if(!$('#productGrid').children.length)$('#productGrid').innerHTML='<div class="empty-row">جاري تحميل المنتجات ✦</div>';
-      setTimeout(function(){if(!window.__sheetLoaded){products=clone(DEFAULT_PRODUCTS);renderProducts();}},8000);
+      if(!$('#productGrid').children.length)$('#productGrid').innerHTML='<div class="skeleton-grid"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>';
+      setTimeout(function(){if(!window.__sheetLoaded){products=clone(DEFAULT_PRODUCTS);renderProducts();}},12000);
       window.veloriaOnProducts=function(list){
         window.__sheetLoaded=true;
         if(!Array.isArray(list)||(!list.length&&!DEFAULT_PRODUCTS.length))return;
+        var settings=list.find(function(x){return x&&String(x.id)==='__settings__';});
+        if(settings){
+          if(Array.isArray(settings.categories)&&settings.categories.length)categories=settings.categories;
+          if(settings.offers&&typeof settings.offers==='object')offers=settings.offers;
+        }
+        var rows=list.filter(function(x){return x&&String(x.id)!=='__settings__';});
         var map={};products.forEach(function(p){map[p.id]=p;});
-        list.forEach(function(p){map[p.id]=p;});
-        var extras=list.filter(function(p){return !DEFAULT_PRODUCTS.some(function(d){return d.id===p.id;});});
+        rows.forEach(function(p){map[p.id]=p;});
+        var extras=rows.filter(function(p){return !DEFAULT_PRODUCTS.some(function(d){return d.id===p.id;});});
         products=DEFAULT_PRODUCTS.map(function(p){return map[p.id]||p;}).concat(extras);
-        saveProducts(products);renderProducts();renderCart();
+        saveProducts(products);saveState();renderAll();
       };
       var s=document.createElement('script');
       s.src=SHEET_URL+'?callback=veloriaOnProducts&_='+Date.now();
