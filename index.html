@@ -681,7 +681,6 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
 .color-dot { width:24px; height:24px; border-radius:50%; border:2px solid rgba(255,255,255,.7); box-shadow:0 0 0 1px var(--line); cursor:pointer; padding:0; transition:transform .25s,box-shadow .25s; flex:0 0 auto; }
 .color-dot:hover { transform:scale(1.16); }
 .color-dot.is-selected { box-shadow:0 0 0 2px var(--gold); transform:scale(1.12); }
-.color-dot--none { background:linear-gradient(45deg,transparent 45%,#d07068 45%,#d07068 55%,transparent 55%); }
 .qv-img { width:100%; aspect-ratio:4/5; object-fit:cover; border:1px solid var(--line); border-radius:3px; margin-bottom:18px; background:#0a0908; }
 .qv-price { color:var(--gold-light); font-size:24px; font-family:'Cormorant Garamond',serif; margin-bottom:8px; }
 .qv-old { color:#8c8275; text-decoration:line-through; font-size:15px; margin-inline-start:8px; }
@@ -690,7 +689,6 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
 .color-btn { display:inline-flex; align-items:center; gap:8px; padding:9px 13px; margin:0 6px 8px 0; border:1px solid var(--line); border-radius:2px; background:rgba(255,255,255,.02); color:var(--cream); font-size:12px; cursor:pointer; transition:.25s; }
 .color-btn:hover,.color-btn.is-selected { border-color:var(--gold); background:rgba(212,175,55,.12); }
 .color-btn__chip { width:14px; height:14px; border-radius:50%; border:1px solid rgba(255,255,255,.55); }
-.color-btn[data-color="none"] .color-btn__chip { background:linear-gradient(45deg,transparent 45%,#d07068 45%,#d07068 55%,transparent 55%); }
 .cart-item__color { color:var(--gold-light); font-size:12px; margin-top:4px; }
 /* checkout modal */
 .modal { position:fixed; inset:0; z-index:970; background:rgba(0,0,0,.78); backdrop-filter:blur(6px); display:grid; place-items:center; padding:20px; opacity:0; visibility:hidden; transition:opacity .35s,visibility .35s; }
@@ -1074,7 +1072,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       checkout_title:'بيانات الطلب',ck_name:'الاسم الكامل *',ck_phone:'رقم الجوال *',ck_email:'البريد الإلكتروني',ck_address:'العنوان *',ck_gov:'المحافظة *',ck_notes:'ملاحظات',ck_items_total:'المنتجات',ck_ship:'الشحن',ck_total:'الإجمالي',ck_submit:'تأكيد البيانات والدفع',ck_ship_note:'الشحن: ',ck_ship_time:' | مدة الوصول: ',
       pay_title:'دفع قيمة الشحن',pay_lead:'عشان نأكد حجزك، ادفع قيمة التوصيل فقط:',pay_insta:'إنستا باي',pay_insta_note:'ادفع عبر رابط الإنستا باي الآمن',pay_open_link:'افتح رابط الدفع',pay_cash:'محفظة كاش',pay_cash_num:'حوّل على',pay_proof:'ارفق صورة الدفع للتأكيد *',pay_confirm:'تأكيد الحجز',pay_select:'اختار طريقة الدفع أولاً',pay_need_proof:'ارفق صورة الدفع عشان نأكد الحجز',
       ck_done:'تم استلام طلبك!',ck_done_desc:'هنتواصل معاك قريباً لتأكيد التوصيل.',ck_done_btn:'تمام',ck_invalid:'اكتب الاسم ورقم الجوال لينا.',ck_need_address:'اكتب العنوان عشان نكمل الأوردر.',ck_order_no:'رقم طلبك',
-      qv_color:'اللون',qv_details:'تفاصيل المنتج',qv_fabric:'الخامة',color_none:'بدون لون',color:'اللون:'
+      qv_color:'اللون',qv_details:'تفاصيل المنتج',qv_fabric:'الخامة',color:'اللون:'
     },
     en: {
       nav_home:'Home',nav_story:'Our Story',nav_categories:'Collections',nav_products:'Shop',nav_reviews:'Reviews',nav_contact:'Contact',cart_aria:'Shopping cart',
@@ -1095,7 +1093,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       checkout_title:'Order details',ck_name:'Full name *',ck_phone:'Phone number *',ck_email:'Email',ck_address:'Address *',ck_gov:'Governorate *',ck_notes:'Notes',ck_items_total:'Items',ck_ship:'Shipping',ck_total:'Total',ck_submit:'Confirm details & pay',ck_ship_note:'Shipping: ',ck_ship_time:' | Delivery time: ',
       pay_title:'Pay shipping only',pay_lead:'To confirm your booking, pay the delivery fee only:',pay_insta:'InstaPay',pay_insta_note:'Pay securely through InstaPay link',pay_open_link:'Open payment link',pay_cash:'Vodafone Cash',pay_cash_num:'Send to',pay_proof:'Attach payment screenshot *',pay_confirm:'Confirm booking',pay_select:'Please choose a payment method',pay_need_proof:'Please attach the payment screenshot',
       ck_done:'Order received!',ck_done_desc:'We will contact you shortly to confirm delivery.',ck_done_btn:'Done',ck_invalid:'Please enter your name and phone number.',ck_need_address:'Please enter your address to complete the order.',ck_order_no:'Your order number',
-      qv_color:'Color',qv_details:'Product details',qv_fabric:'Fabric',color_none:'No color',color:'Color:'
+      qv_color:'Color',qv_details:'Product details',qv_fabric:'Fabric',color:'Color:'
     }
   };
 
@@ -1156,22 +1154,46 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
   var activeFilter='all';
   var pendingOrder=null,payMethod='';
 
-  // Only these six colour options are offered across the store.
+  // Full colour palette — admins choose from these per product.
   var COLORS=[
     {id:'white',ar:'أبيض',en:'White',hex:'#ffffff'},
     {id:'black',ar:'أسود',en:'Black',hex:'#111111'},
     {id:'brown',ar:'بني',en:'Brown',hex:'#7a4a2b'},
     {id:'beige',ar:'بيج',en:'Beige',hex:'#ddc9a8'},
     {id:'burgundy',ar:'برجندي',en:'Burgundy',hex:'#711c2c'},
-    {id:'khaki',ar:'كافية',en:'Khaki',hex:'#8c7b5b'}
+    {id:'khaki',ar:'كافية',en:'Khaki',hex:'#8c7b5b'},
+    {id:'green',ar:'أخضر',en:'Green',hex:'#2e7d32'},
+    {id:'sky_blue',ar:'أزرق سماوي',en:'Sky blue',hex:'#87ceeb'},
+    {id:'blue',ar:'أزرق',en:'Blue',hex:'#2166b3'},
+    {id:'pink',ar:'بينك',en:'Pink',hex:'#e64b9b'},
+    {id:'grey',ar:'رمادي',en:'Grey',hex:'#9aa0a6'},
+    {id:'red',ar:'أحمر',en:'Red',hex:'#d62828'},
+    {id:'navy',ar:'كحلي',en:'Navy',hex:'#1f3a68'},
+    {id:'lavender',ar:'لافندر',en:'Lavender',hex:'#b39ddb'},
+    {id:'olive',ar:'زيتي',en:'Olive',hex:'#6b7a3a'},
+    {id:'chocolate',ar:'شوكولاتة',en:'Chocolate',hex:'#4e2f1e'},
+    {id:'mint',ar:'مينت',en:'Mint',hex:'#8fd9b6'},
+    {id:'orange',ar:'برتقالي',en:'Orange',hex:'#e67e22'},
+    {id:'yellow',ar:'أصفر',en:'Yellow',hex:'#e6c229'},
+    {id:'purple',ar:'بنفسجي',en:'Purple',hex:'#7b3fa1'},
+    {id:'cream',ar:'كريمي',en:'Cream',hex:'#f5e6c8'},
+    {id:'rose',ar:'وردي',en:'Rose',hex:'#e8a0a8'},
+    {id:'teal',ar:'تركواز',en:'Teal',hex:'#2a8f8f'},
+    {id:'coral',ar:'مرجاني',en:'Coral',hex:'#f07b6b'}
   ];
   var selectedColors={};
   var quickViewProduct=null;
   function colorById(id){return COLORS.find(function(c){return c.id===id;})||null;}
-  function colorLabel(id){var c=colorById(id);return c?t({ar:c.ar,en:c.en}):I18N[lang].color_none;}
-  function chosenColor(id){return selectedColors[id]||'';}
+  function colorLabel(id){var c=colorById(id)||COLORS[0];return t({ar:c.ar,en:c.en});}
+  function chosenColor(id){
+    var p=products.find(function(x){return String(x.id)===String(id);});
+    var allowed=colorsFor(p).map(function(c){return c.id;});
+    var saved=selectedColors[id];
+    if(saved&&allowed.indexOf(saved)>=0)return saved;
+    return allowed[0]||'';
+  }
   function colorsFor(p){
-    var ids=(p&&Array.isArray(p.colors))?p.colors:COLORS.map(function(c){return c.id;});
+    var ids=(p&&Array.isArray(p.colors)&&p.colors.length)?p.colors:[COLORS[0].id];
     return COLORS.filter(function(c){return ids.indexOf(c.id)>=0;});
   }
 
@@ -1313,11 +1335,12 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
   var cartIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>';
 
   function swatchesHtml(p){
-    var current=chosenColor(p.id);
-    var dots=colorsFor(p).map(function(c){
+    var current=chosenColor(p.id),available=colorsFor(p);
+    if(!available.length)return '';
+    var dots=available.map(function(c){
       return '<button type="button" class="color-dot'+(current===c.id?' is-selected':'')+'" style="background:'+c.hex+'" data-color="'+c.id+'" data-pid="'+p.id+'" title="'+c.ar+'" aria-label="'+c.ar+'"></button>';
     }).join('');
-    return '<div class="color-swatches"><button type="button" class="color-dot color-dot--none'+(!current?' is-selected':'')+'" data-color="none" data-pid="'+p.id+'" title="'+I18N[lang].color_none+'" aria-label="'+I18N[lang].color_none+'"></button>'+dots+'<span class="selected-color">'+(current?(I18N[lang].color+' '+colorLabel(current)):I18N[lang].color_none)+'</span></div>';
+    return '<div class="color-swatches">'+dots+'<span class="selected-color">'+I18N[lang].color+' '+colorLabel(current)+'</span></div>';
   }
 
   function renderProducts(){
@@ -1410,8 +1433,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
   function renderQuickViewColors(){
     var p=products.find(function(x){return String(x.id)===String(quickViewProduct);});if(!p)return;
     var current=chosenColor(p.id);
-    var none='<button type="button" class="color-btn'+(current?'':' is-selected')+'" data-color="none"><span class="color-btn__chip"></span>'+I18N[lang].color_none+'</button>';
-    $('#qvColors').innerHTML=none+colorsFor(p).map(function(c){
+    $('#qvColors').innerHTML=colorsFor(p).map(function(c){
       return '<button type="button" class="color-btn'+(current===c.id?' is-selected':'')+'" data-color="'+c.id+'"><span class="color-btn__chip" style="background:'+c.hex+'"></span>'+c[lang]+'</button>';
     }).join('');
   }
@@ -1465,14 +1487,14 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       var dot=e.target.closest('.color-dot[data-color]');
       if(dot){
         var pid=dot.getAttribute('data-pid'), picked=dot.getAttribute('data-color');
-        selectedColors[pid]=(picked==='none'?'':picked);saveState();renderProducts();
+        selectedColors[pid]=picked;saveState();renderProducts();
         if($('#quickViewModal').classList.contains('is-open')&&String(quickViewProduct)===String(pid))renderQuickViewColors();
         return;
       }
       var qvBtn=e.target.closest('.color-btn[data-color]');
       if(qvBtn){
         var qid=String(quickViewProduct), qpicked=qvBtn.getAttribute('data-color');
-        selectedColors[qid]=(qpicked==='none'?'':qpicked);saveState();renderQuickViewColors();renderProducts();return;
+        selectedColors[qid]=qpicked;saveState();renderQuickViewColors();renderProducts();return;
       }
       var qvOpen=e.target.closest('[data-quick]');
       if(qvOpen){openQuickView(qvOpen.getAttribute('data-quick'));return;}

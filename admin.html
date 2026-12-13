@@ -910,6 +910,24 @@ select option { background:#0d0c0a; color:var(--cream); }
             <label class="color-option"><input type="checkbox" value="beige" /><span class="color-option__chip" style="background:#ddc9a8"></span>بيج</label>
             <label class="color-option"><input type="checkbox" value="burgundy" /><span class="color-option__chip" style="background:#711c2c"></span>برجندي</label>
             <label class="color-option"><input type="checkbox" value="khaki" /><span class="color-option__chip" style="background:#8c7b5b"></span>كافية</label>
+            <label class="color-option"><input type="checkbox" value="green" /><span class="color-option__chip" style="background:#2e7d32"></span>أخضر</label>
+            <label class="color-option"><input type="checkbox" value="sky_blue" /><span class="color-option__chip" style="background:#87ceeb"></span>أزرق سماوي</label>
+            <label class="color-option"><input type="checkbox" value="blue" /><span class="color-option__chip" style="background:#2166b3"></span>أزرق</label>
+            <label class="color-option"><input type="checkbox" value="pink" /><span class="color-option__chip" style="background:#e64b9b"></span>بينك</label>
+            <label class="color-option"><input type="checkbox" value="grey" /><span class="color-option__chip" style="background:#9aa0a6"></span>رمادي</label>
+            <label class="color-option"><input type="checkbox" value="red" /><span class="color-option__chip" style="background:#d62828"></span>أحمر</label>
+            <label class="color-option"><input type="checkbox" value="navy" /><span class="color-option__chip" style="background:#1f3a68"></span>كحلي</label>
+            <label class="color-option"><input type="checkbox" value="lavender" /><span class="color-option__chip" style="background:#b39ddb"></span>لافندر</label>
+            <label class="color-option"><input type="checkbox" value="olive" /><span class="color-option__chip" style="background:#6b7a3a"></span>زيتي</label>
+            <label class="color-option"><input type="checkbox" value="chocolate" /><span class="color-option__chip" style="background:#4e2f1e"></span>شوكولاتة</label>
+            <label class="color-option"><input type="checkbox" value="mint" /><span class="color-option__chip" style="background:#8fd9b6"></span>مينت</label>
+            <label class="color-option"><input type="checkbox" value="orange" /><span class="color-option__chip" style="background:#e67e22"></span>برتقالي</label>
+            <label class="color-option"><input type="checkbox" value="yellow" /><span class="color-option__chip" style="background:#e6c229"></span>أصفر</label>
+            <label class="color-option"><input type="checkbox" value="purple" /><span class="color-option__chip" style="background:#7b3fa1"></span>بنفسجي</label>
+            <label class="color-option"><input type="checkbox" value="cream" /><span class="color-option__chip" style="background:#f5e6c8"></span>كريمي</label>
+            <label class="color-option"><input type="checkbox" value="rose" /><span class="color-option__chip" style="background:#e8a0a8"></span>وردي</label>
+            <label class="color-option"><input type="checkbox" value="teal" /><span class="color-option__chip" style="background:#2a8f8f"></span>تركواز</label>
+            <label class="color-option"><input type="checkbox" value="coral" /><span class="color-option__chip" style="background:#f07b6b"></span>مرجاني</label>
           </div>
         </div>
         <div class="field full">
@@ -1230,7 +1248,7 @@ select option { background:#0d0c0a; color:var(--cream); }
       $('#pDiscount').value=String(Number(p.discount)||0);
       $('#pBadgeAr').value=ar(p.badge);$('#pBadgeEn').value=en(p.badge);
       $('#pDetails').value=ar(p.details);$('#pFabric').value=p.fabric||'';
-      var chosen=Array.isArray(p.colors)?p.colors:['white','black','brown','beige','burgundy','khaki'];
+      var chosen=(Array.isArray(p.colors)&&p.colors.length)?p.colors:['white'];
       $$('#pColors input').forEach(function(x){x.checked=chosen.indexOf(x.value)>=0;});
       var all=(p.images&&p.images.length)?p.images.slice():(p.image?[p.image]:[]);
       editingImages=all.filter(function(x){return x.indexOf('data:')===0;});
@@ -1240,7 +1258,7 @@ select option { background:#0d0c0a; color:var(--cream); }
       $('#productForm').reset();$('#pDiscount').value='0';$('#productModalTitle').textContent='منتج جديد';
       $('#pCat').value=categories.length?categories[0].id:'';
       editingImages=[];$('#pImages').value='';$('#pFiles').value='';
-      $$('#pColors input').forEach(function(x){x.checked=true;});
+      $$('#pColors input').forEach(function(x,i){x.checked=(i===0);});
     }
     renderMultiPreview();
     openModal('productModal');
