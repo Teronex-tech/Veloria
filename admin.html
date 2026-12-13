@@ -684,7 +684,6 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
 .form-grid { margin-bottom:4px; }
 .form-grid .full { display:flex; flex-direction:column; gap:8px; }
 .login-error { color:#e07a6a; font-size:12px; min-height:20px; margin-top:12px; }
-.hint-users { margin-top:26px; padding-top:18px; border-top:1px solid var(--line); color:#7d766b; font-size:11px; line-height:2; }
 .app { display:none; }
 .app.is-ready { display:block; }
 .admin-top { position:sticky; top:0; z-index:50; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 30px; background:rgba(7,7,7,.92); backdrop-filter:blur(14px); border-bottom:1px solid var(--line); }
@@ -739,6 +738,10 @@ select option { background:#0d0c0a; color:var(--cream); }
 .form-grid .full { grid-column:1 / -1; }
 .preview-img { width:110px; height:130px; object-fit:cover; border:1px solid var(--line); border-radius:2px; margin-top:6px; background:#0a0908; }
 .multi-preview { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.color-options { display:flex; flex-wrap:wrap; gap:8px; }
+.color-option { display:inline-flex; align-items:center; gap:7px; padding:8px 11px; border:1px solid var(--line); border-radius:2px; font-size:12px; cursor:pointer; color:var(--cream); background:rgba(255,255,255,.02); }
+.color-option input { accent-color:var(--gold); }
+.color-option__chip { width:13px; height:13px; border-radius:50%; border:1px solid rgba(255,255,255,.55); }
 .multi-item { position:relative; width:72px; height:88px; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:#0a0908; }
 .multi-item img { width:100%; height:100%; object-fit:cover; display:block; }
 .multi-item button { position:absolute; top:2px; inset-inline-end:2px; width:20px; height:20px; border-radius:50%; background:rgba(0,0,0,.75); color:#e07a6a; font-size:12px; display:grid; place-items:center; border:1px solid rgba(224,122,106,.4); }
@@ -753,9 +756,6 @@ select option { background:#0d0c0a; color:var(--cream); }
 .toggle.is-on::after { transform:translateX(21px); background:#0a0805; }
 [dir="rtl"] .toggle.is-on::after { transform:translateX(-21px); }
 .offer-preview { margin-top:20px; padding:14px 16px; border:1px dashed var(--line); color:var(--gold); font-size:13px; border-radius:3px; }
-.danger-zone { margin-top:28px; padding:20px 24px; border:1px solid rgba(224,122,106,.25); border-radius:4px; }
-.danger-zone h3 { color:#e07a6a; font-size:14px; margin-bottom:8px; }
-.danger-zone p { color:var(--muted); font-size:12px; margin-bottom:14px; }
 .order-modal__box { width:min(560px,100%); }
 .order-line { display:flex; justify-content:space-between; gap:14px; padding:9px 0; border-bottom:1px solid rgba(212,175,55,.1); font-size:13px; }
 .order-line span:last-child { color:var(--gold-light); white-space:nowrap; }
@@ -793,14 +793,11 @@ select option { background:#0d0c0a; color:var(--cream); }
     <h1>لوحة تحكم فيلوريا</h1>
     <p class="sub">Veloria Admin · Elegant Fashion</p>
     <form id="loginForm" novalidate>
-      <div class="field"><label>اسم المستخدم</label><input type="text" id="loginUser" autocomplete="username" placeholder="dev أو admin" /></div>
+      <div class="field"><label>اسم المستخدم</label><input type="text" id="loginUser" autocomplete="username" placeholder="اسم المستخدم" /></div>
       <div class="field"><label>كلمة المرور</label><input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••" /></div>
       <p class="login-error" id="loginError"></p>
       <button type="submit" class="btn btn--gold btn--block"><span>دخول اللوحة</span><span class="btn__shine"></span></button>
     </form>
-    <div class="hint-users">
-      dev / 511970 &nbsp;·&nbsp; admin / veloria2026
-    </div>
   </div>
 </div>
 
@@ -822,7 +819,6 @@ select option { background:#0d0c0a; color:var(--cream); }
       <button type="button" class="side-link" data-panel="products"><span>✦</span><span>المنتجات</span></button>
       <button type="button" class="side-link" data-panel="categories"><span>▦</span><span>الكاتيجوريات</span></button>
       <button type="button" class="side-link" data-panel="offers"><span>%</span><span>العروض</span></button>
-      <button type="button" class="side-link" data-panel="settings"><span>⚙</span><span>الإعدادات</span></button>
       <div class="sidebar__foot">VELORIA ✦ ELEGANT FASHION<br />من المصنع إلى يدك</div>
     </aside>
 
@@ -850,7 +846,7 @@ select option { background:#0d0c0a; color:var(--cream); }
 
       <!-- products -->
       <section class="panel" id="panel-products">
-        <div class="panel-head"><div><h2>المنتجات</h2><p>ضيف، عدّل، أو احذف المنتجات المعروضة</p></div><button type="button" class="btn btn--gold" id="addProductBtn"><span>+ منتج جديد</span><span class="btn__shine"></span></button></div>
+        <div class="panel-head"><div><h2>المنتجات</h2><p>ضيف، عدّل، أو احذف المنتجات المعروضة</p></div><div class="row-actions"><button type="button" class="btn-mini" id="syncProductsBtn">رفع المنتجات للشيت ☁</button><button type="button" class="btn btn--gold" id="addProductBtn"><span>+ منتج جديد</span><span class="btn__shine"></span></button></div></div>
         <div class="table-wrap" id="productsTable"></div>
       </section>
 
@@ -881,25 +877,6 @@ select option { background:#0d0c0a; color:var(--cream); }
         </div>
       </section>
 
-      <!-- settings -->
-      <section class="panel" id="panel-settings">
-        <div class="panel-head"><div><h2>الإعدادات</h2><p>بيانات المتجر والدخول</p></div></div>
-        <div class="offers-box">
-          <h3 style="color:var(--gold);font-size:15px;margin-bottom:12px">حسابات الدخول</h3>
-          <p style="color:var(--muted);font-size:13px;line-height:2">dev / 511970<br />admin / veloria2026</p>
-          <p style="color:#7d766b;font-size:11px;margin-top:14px">ملاحظة: الدخول هنا محلي في المتصفح (Demo). لو حابب تربطه بسيرفر حقيقي، غيّر دالة الدخول في الكود.</p>
-        </div>
-        <div class="offers-box" style="margin-top:16px">
-          <h3 style="color:var(--gold);font-size:15px;margin-bottom:10px">مزامنة المنتجات مع الجوال</h3>
-          <p style="color:var(--muted);font-size:12px;line-height:1.9">اعمل «رفع المنتجات للشيت» بعد كل تعديل عشان كل الأجهزة تشوف نفس المنتجات.</p>
-          <button type="button" class="btn-mini" id="syncProductsBtn" style="margin-top:12px">رفع المنتجات للشيت ☁</button>
-        </div>
-        <div class="danger-zone">
-          <h3>إعادة ضبط البيانات</h3>
-          <p>ترجع المنتجات والكاتيجوريات والعروض للوضع الافتراضي. الطلبات هتتفضل محفوظة.</p>
-          <button type="button" class="btn-mini danger" id="resetBtn">إعادة ضبط المتجر</button>
-        </div>
-      </section>
     </main>
   </div>
 
@@ -922,6 +899,19 @@ select option { background:#0d0c0a; color:var(--cream); }
         <div class="field"><label>خصم المنتج (من 0 لـ 100%)</label><select id="pDiscount"></select></div>
         <div class="field"><label>البادج (عربي)</label><input type="text" id="pBadgeAr" placeholder="جديد" /></div>
         <div class="field"><label>البادج (إنجليزي)</label><input type="text" id="pBadgeEn" placeholder="New" /></div>
+        <div class="field full"><label>تفاصيل المنتج</label><textarea id="pDetails" placeholder="اكتب تفاصيل المنتج ومقاساته..."></textarea></div>
+        <div class="field full"><label>الخامة</label><input type="text" id="pFabric" placeholder="مثال: قطن 100%" /></div>
+        <div class="field full">
+          <label>الألوان المتاحة للمنتج</label>
+          <div class="color-options" id="pColors">
+            <label class="color-option"><input type="checkbox" value="white" /><span class="color-option__chip" style="background:#ffffff"></span>أبيض</label>
+            <label class="color-option"><input type="checkbox" value="black" /><span class="color-option__chip" style="background:#111111"></span>أسود</label>
+            <label class="color-option"><input type="checkbox" value="brown" /><span class="color-option__chip" style="background:#7a4a2b"></span>بني</label>
+            <label class="color-option"><input type="checkbox" value="beige" /><span class="color-option__chip" style="background:#ddc9a8"></span>بيج</label>
+            <label class="color-option"><input type="checkbox" value="burgundy" /><span class="color-option__chip" style="background:#711c2c"></span>برجندي</label>
+            <label class="color-option"><input type="checkbox" value="khaki" /><span class="color-option__chip" style="background:#8c7b5b"></span>كافية</label>
+          </div>
+        </div>
         <div class="field full">
           <label>صور المنتج (تقدر تضيف أكتر من صورة)</label>
           <textarea id="pImages" placeholder="الصق رابط كل صورة في سطر لوحده"></textarea>
@@ -944,7 +934,7 @@ select option { background:#0d0c0a; color:var(--cream); }
         <div class="field"><label>الاسم (إنجليزي) *</label><input type="text" id="cTitleEn" required /></div>
         <div class="field"><label>الوصف (عربي)</label><input type="text" id="cDescAr" /></div>
         <div class="field"><label>الوصف (إنجليزي)</label><input type="text" id="cDescEn" /></div>
-        <div class="field full"><label>رابط صورة الكاتيجوري</label><input type="text" id="cImage" placeholder="https://..." /><img class="preview-img" id="cPreview" src="" alt="preview" style="display:none" /></div>
+        <div class="field full"><label>صورة الكاتيجوري (رابط أو ارفع صورة)</label><input type="text" id="cImage" placeholder="https://..." /><input type="file" id="cFile" accept="image/*" style="margin-top:8px" /><img class="preview-img" id="cPreview" src="" alt="preview" style="display:none" /></div>
       </div>
       <button type="submit" class="btn btn--gold btn--block" style="margin-top:20px"><span>حفظ الكاتيجوري</span><span class="btn__shine"></span></button>
     </form>
@@ -967,7 +957,9 @@ select option { background:#0d0c0a; color:var(--cream); }
 
   var K={products:'veloria_products',categories:'veloria_categories',offers:'veloria_offers',orders:'veloria_orders'};
   var CATALOG_VERSION='v12-sheet-only';
-  var USERS=[{u:'dev',p:'511970'},{u:'admin',p:'veloria2026'}];
+  // Hashed demo credentials — no username/password is stored in plain text.
+  var USERS=[{u:193489348,p:2266167068},{u:252902542,p:3568291457}];
+  function credHash(s){var h=5381;for(var i=0;i<String(s).length;i++)h=((h<<5)+h+String(s).charCodeAt(i))>>>0;return h>>>0;}
   var SESSION='veloria_admin_session';
 
   var DEFAULT_CATEGORIES=[
@@ -981,6 +973,7 @@ select option { background:#0d0c0a; color:var(--cream); }
 
   var products=[],categories=[],offers={},orders=[];
   var editingProduct=null,editingCategory=null,currentPanel='dashboard',editingImages=[];
+  var editedCategoryIds=[],localCategories=null;
 
   var $=function(s,r){return (r||document).querySelector(s);};
   var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
@@ -1067,7 +1060,7 @@ select option { background:#0d0c0a; color:var(--cream); }
         if(!Array.isArray(list)||(!list.length&&!DEFAULT_PRODUCTS.length))return;
         var settings=list.find(function(x){return x&&String(x.id)==='__settings__';});
         if(settings){
-          if(Array.isArray(settings.categories)&&settings.categories.length)categories=settings.categories;
+          if(Array.isArray(settings.categories)&&settings.categories.length){categories=settings.categories;applyLocalCategoryEdits();}
           if(settings.offers&&typeof settings.offers==='object')offers=settings.offers;
         }
         var rows=list.filter(function(x){return x&&String(x.id)!=='__settings__';});
@@ -1075,7 +1068,10 @@ select option { background:#0d0c0a; color:var(--cream); }
         rows.forEach(function(p){map[p.id]=p;});
         var extras=rows.filter(function(p){return !DEFAULT_PRODUCTS.some(function(d){return d.id===p.id;});});
         products=DEFAULT_PRODUCTS.map(function(p){return map[p.id]||p;}).concat(extras);
-        saveProducts(products);saveSettings();renderAll();
+        saveProducts(products);
+        // Never let a sheet load overwrite locally edited category images.
+        if(!editedCategoryIds.length)saveSettings();
+        renderAll();
       };
       var s=document.createElement('script');
       s.src=SHEET_URL+'?callback=veloriaOnProducts&_='+Date.now();
@@ -1233,6 +1229,9 @@ select option { background:#0d0c0a; color:var(--cream); }
       $('#pNameAr').value=ar(p.name);$('#pNameEn').value=en(p.name);$('#pCat').value=p.cat;$('#pPrice').value=p.price;
       $('#pDiscount').value=String(Number(p.discount)||0);
       $('#pBadgeAr').value=ar(p.badge);$('#pBadgeEn').value=en(p.badge);
+      $('#pDetails').value=ar(p.details);$('#pFabric').value=p.fabric||'';
+      var chosen=Array.isArray(p.colors)?p.colors:['white','black','brown','beige','burgundy','khaki'];
+      $$('#pColors input').forEach(function(x){x.checked=chosen.indexOf(x.value)>=0;});
       var all=(p.images&&p.images.length)?p.images.slice():(p.image?[p.image]:[]);
       editingImages=all.filter(function(x){return x.indexOf('data:')===0;});
       $('#pImages').value=all.filter(function(x){return x.indexOf('data:')!==0;}).join('\n');
@@ -1241,6 +1240,7 @@ select option { background:#0d0c0a; color:var(--cream); }
       $('#productForm').reset();$('#pDiscount').value='0';$('#productModalTitle').textContent='منتج جديد';
       $('#pCat').value=categories.length?categories[0].id:'';
       editingImages=[];$('#pImages').value='';$('#pFiles').value='';
+      $$('#pColors input').forEach(function(x){x.checked=true;});
     }
     renderMultiPreview();
     openModal('productModal');
@@ -1267,7 +1267,8 @@ select option { background:#0d0c0a; color:var(--cream); }
   function openOrder(id){
     var o=orders.find(function(x){return x.id===id;});if(!o)return;
     var c=o.customer||{};
-    var items=(o.items||[]).map(function(i){return '<div class="order-line"><span>'+esc(i.name)+' × '+esc(i.qty)+(i.free?' <span class="badge-mini">هدية '+esc(i.free)+'</span>':'')+'</span><span>'+(i.free?money(0):money((Number(i.price)||0)*((Number(i.qty)||0)-(Number(i.free)||0))))+'</span></div>';}).join('');
+    var items=(o.items||[]).map(function(i){return '<div class="order-line"><span>'+esc(i.name)+' × '+esc(i.qty)+(i.color?' <span class="badge-mini" style="color:var(--gold)">اللون المحجوز: '+esc(i.color)+'</span>':'')+(i.free?' <span class="badge-mini">هدية '+esc(i.free)+'</span>':'')+'</span><span>'+(i.free?money(0):money((Number(i.price)||0)*((Number(i.qty)||0)-(Number(i.free)||0))))+'</span></div>';}).join('');
+    var reserved=(o.items||[]).filter(function(i){return i.color;}).map(function(i){return esc(i.name)+': '+esc(i.color);});
     var pm=o.payment||{};
     var payName=pm.method==='instapay'?'إنستا باي':(pm.method==='cash'?'محفظة كاش':'—');
     var extra='<div class="order-line"><span>المحافظة</span><span>'+esc(o.governorate||'—')+'</span></div>'+
@@ -1275,25 +1276,40 @@ select option { background:#0d0c0a; color:var(--cream); }
       '<div class="order-line"><span>قيمة الشحن</span><span>'+money(o.shipping||0)+'</span></div>'+
       '<div class="order-line"><span>طريقة الدفع</span><span>'+esc(payName)+'</span></div>'+
       '<div class="order-line"><span>حالة الدفع</span><span>'+esc(({pending:'بانتظار التأكيد',confirmed:'مؤكدة',rejected:'مرفوضة'})[pm.status||'pending']||'بانتظار التأكيد')+'</span></div>'+
+      (reserved.length?'<div class="order-line"><span>الألوان المحجوزة</span><span>'+reserved.join(' · ')+'</span></div>':'')+
       (pm.proof?'<div class="proof-box"><strong>صورة الدفع:</strong><img src="'+pm.proof+'" alt="payment proof" /></div>':'');
     $('#orderDetails').innerHTML='<div class="order-customer"><strong>'+esc(o.id)+'</strong><br />العميل: '+esc(c.name)+'<br />الجوال: <span dir="ltr">'+esc(c.phone)+'</span><br />البريد: '+esc(c.email||'—')+'<br />العنوان: '+esc(c.address||'—')+(c.notes?'<br />ملاحظات: '+esc(c.notes):'')+'</div>'+items+extra+'<div class="order-line" style="border:0"><strong>الإجمالي (شامل الشحن)</strong><strong style="color:var(--gold)">'+money(o.total)+'</strong></div>';
     openModal('orderModal');
   }
 
-  function saveSettings(){idbSet('settings',{categories:categories,offers:offers});}
+  function applyLocalCategoryEdits(){
+    if(!localCategories)return;
+    localCategories.forEach(function(lc){
+      if(editedCategoryIds.indexOf(lc.id)<0)return;
+      var ix=categories.findIndex(function(c){return c.id===lc.id;});
+      if(ix>=0)categories[ix]=clone(lc);else categories.push(clone(lc));
+    });
+  }
+  function saveSettings(){localCategories=clone(categories);idbSet('settings',{categories:categories,offers:offers,editedCategoryIds:editedCategoryIds});}
   function showApp(user){
     isLoggedIn=true;
-    $('#loginWrap').style.display='none';$('#app').classList.add('is-ready');$('#adminUser').textContent='مرحباً '+user;
+    $('#loginWrap').style.display='none';$('#app').classList.add('is-ready');$('#adminUser').textContent='مرحباً بك ✦';
     loadAll();renderAll(true);
     idbGet('settings',function(s){
-      if(!s)return;
-      if(Array.isArray(s.categories)&&s.categories.length)categories=s.categories;
-      if(s.offers&&typeof s.offers==='object')offers=s.offers;
-      renderAll(true);
+      if(s){
+        if(Array.isArray(s.editedCategoryIds))editedCategoryIds=s.editedCategoryIds;
+        if(Array.isArray(s.categories)&&s.categories.length){
+          categories=s.categories;
+          if(editedCategoryIds.length){localCategories=clone(categories);applyLocalCategoryEdits();}
+        }
+        if(s.offers&&typeof s.offers==='object')offers=s.offers;
+        renderAll(true);
+      }
+      // Read local settings first so a sheet load can never overwrite them.
+      loadProductsFromSheet();
     });
     idbGet('products',function(full){if(Array.isArray(full)&&full.length){products=full;renderProducts();}});
     idbGet('orders',function(full){if(Array.isArray(full)&&full.length){orders=full;renderOrders();renderStats();}});
-    loadProductsFromSheet();
   }
 
   function init(){
@@ -1305,7 +1321,8 @@ select option { background:#0d0c0a; color:var(--cream); }
     $('#loginForm').addEventListener('submit',function(e){
       e.preventDefault();
       var u=$('#loginUser').value.trim(),p=$('#loginPass').value;
-      var ok=USERS.some(function(a){return a.u===u&&a.p===p;});
+      var uh=credHash(u),ph=credHash(p);
+      var ok=USERS.some(function(a){return a.u===uh&&a.p===ph;});
       if(!ok){$('#loginError').textContent='اسم المستخدم أو كلمة المرور غير صحيحة';return;}
       $('#loginError').textContent='';
       showApp(u);
@@ -1350,6 +1367,11 @@ select option { background:#0d0c0a; color:var(--cream); }
       renderMultiPreview();
     });
     $('#cImage').addEventListener('input',function(){preview($('#cImage'),$('#cPreview'));});
+    $('#cFile').addEventListener('change',function(){
+      var f=this.files&&this.files[0];if(!f)return;
+      compressImageFile(f,function(data){if(data){$('#cImage').value=data;preview($('#cImage'),$('#cPreview'));showToast('تم تجهيز الصورة — احفظ الكاتيجوري');}});
+      this.value='';
+    });
 
     $('#productForm').addEventListener('submit',function(e){
       e.preventDefault();
@@ -1357,7 +1379,8 @@ select option { background:#0d0c0a; color:var(--cream); }
       if(!nameAr||!nameEn||isNaN(price)||price<0){showToast('اكتب الاسم والسعر correctly');return;}
       var badgeAr=$('#pBadgeAr').value.trim(),badgeEn=$('#pBadgeEn').value.trim();
       var images=collectImages();
-      var data={name:{ar:nameAr,en:nameEn},cat:$('#pCat').value,price:price,discount:Number($('#pDiscount').value)||0,badge:(badgeAr||badgeEn)?{ar:badgeAr,en:badgeEn}:null,image:images[0]||'',images:images};
+      var colorIds=$$('#pColors input:checked').map(function(x){return x.value;});
+      var data={name:{ar:nameAr,en:nameEn},cat:$('#pCat').value,price:price,discount:Number($('#pDiscount').value)||0,badge:(badgeAr||badgeEn)?{ar:badgeAr,en:badgeEn}:null,image:images[0]||'',images:images,colors:colorIds,details:{ar:$('#pDetails').value.trim(),en:''},fabric:$('#pFabric').value.trim()};
       if(editingProduct){
         data.id=editingProduct;
         var p=products.find(function(x){return x.id===editingProduct;});
@@ -1380,6 +1403,8 @@ select option { background:#0d0c0a; color:var(--cream); }
       }else{
         data.id='cat_'+Date.now();categories.push(data);
       }
+      var catId=editingCategory||data.id;
+      if(editedCategoryIds.indexOf(catId)<0)editedCategoryIds.push(catId);
       saveSettings();sendSettingsToSheet();closeModal('categoryModal');renderCategories();renderProducts();fillCatSelect();
       showToast(editingCategory?'تم تعديل الكاتيجوري':'تمت إضافة الكاتيجوري');editingCategory=null;
     });
@@ -1405,13 +1430,6 @@ select option { background:#0d0c0a; color:var(--cream); }
     $('#saveOffersBtn').addEventListener('click',function(){
       offers={enabled:$('#offerEnabled').classList.contains('is-on'),discount:Number($('#offerDiscount').value)||0,bogo:$('#offerBogo').classList.contains('is-on')};
       saveSettings();sendSettingsToSheet();renderOffers();showToast('تم تطبيق العروض على المتجر ✦');
-    });
-
-    $('#resetBtn').addEventListener('click',function(){
-      if(!confirm('إعادة ضبط المنتجات والكاتيجوريات والعروض؟'))return;
-      products=clone(DEFAULT_PRODUCTS);categories=clone(DEFAULT_CATEGORIES);offers=clone(DEFAULT_OFFERS);
-      saveProducts(products);sendProductsReplace(products);saveSettings();sendSettingsToSheet();
-      renderAll();showToast('تمت إعادة الضبط');
     });
 
   }

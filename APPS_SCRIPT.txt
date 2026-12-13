@@ -63,7 +63,7 @@ function doPost(e) {
       (d.customer && d.customer.name) || '', (d.customer && d.customer.phone) || '',
       (d.customer && d.customer.email) || '', (d.customer && d.customer.address) || '',
       d.governorate || '', d.shipping || 0, (d.payment && d.payment.method) || '',
-      (d.items || []).map(function (i) { return i.name + ' x' + i.qty; }).join(' | '),
+      (d.items || []).map(function (i) { return i.name + (i.color ? ' [' + i.color + ']' : '') + ' x' + i.qty; }).join(' | '),
       d.total || 0, 'new'
     ]);
     return ok({ status: 'ok' });
