@@ -752,6 +752,14 @@ select option { background:#0d0c0a; color:var(--cream); }
 .cim-thumb.is-selected { opacity:1; border-color:var(--gold); box-shadow:0 0 0 2px rgba(212,175,55,.35); }
 .cim-thumb span { position:absolute; bottom:0; inset-inline-end:0; background:rgba(0,0,0,.75); color:var(--gold); font-size:9px; padding:1px 4px; }
 .cim-empty { color:var(--muted); font-size:11px; line-height:1.9; }
+.soldout-product-option { border-color:rgba(224,122,106,.4); }
+.soldout-product-option input { accent-color:#e07a6a; }
+.soldout-list { display:flex; flex-wrap:wrap; gap:8px; }
+.soldout-row { display:inline-flex; align-items:center; gap:10px; padding:8px 11px; border:1px solid var(--line); border-radius:2px; background:rgba(255,255,255,.02); font-size:12px; color:var(--cream); }
+.soldout-row__label { display:inline-flex; align-items:center; gap:6px; }
+.soldout-check { display:inline-flex; align-items:center; gap:5px; color:#f3b0a4; font-size:11px; font-weight:600; cursor:pointer; }
+.soldout-check input { accent-color:#e07a6a; }
+.soldout-empty { color:var(--muted); font-size:11px; }
 .multi-item { position:relative; width:72px; height:88px; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:#0a0908; }
 .multi-item img { width:100%; height:100%; object-fit:cover; display:block; }
 .multi-item button { position:absolute; top:2px; inset-inline-end:2px; width:20px; height:20px; border-radius:50%; background:rgba(0,0,0,.75); color:#e07a6a; font-size:12px; display:grid; place-items:center; border:1px solid rgba(224,122,106,.4); }
@@ -930,6 +938,12 @@ select option { background:#0d0c0a; color:var(--cream); }
         <div class="field"><label>البادج (عربي)</label><input type="text" id="pBadgeAr" placeholder="جديد" /></div>
         <div class="field"><label>البادج (إنجليزي)</label><input type="text" id="pBadgeEn" placeholder="New" /></div>
         <div class="field full">
+          <label>حالة المنتج</label>
+          <div class="color-options">
+            <label class="color-option soldout-product-option"><input type="checkbox" id="pSoldOut" /><span style="color:#f3b0a4;font-weight:700">Sold Out</span> — المنتج كله مش متوفر</label>
+          </div>
+        </div>
+        <div class="field full">
           <label>الكاتيجوريات (يمكن اختيار أكتر من كاتيجوري)</label>
           <div class="color-options" id="pCats"></div>
         </div>
@@ -980,6 +994,11 @@ select option { background:#0d0c0a; color:var(--cream); }
             <label class="color-option"><input type="checkbox" value="XXXL" />XXXL</label>
           </div>
           <span style="color:var(--muted);font-size:11px">المنتج اللي مش هتحدد له مقاسات مش هيظهر له اختيار مقاس في المتجر.</span>
+        </div>
+        <div class="field full">
+          <label>Sold Out على ألوان أو مقاسات معينة</label>
+          <div class="soldout-list" id="pSoldOutOptions"></div>
+          <span style="color:var(--muted);font-size:11px">فعّل Sold Out جنب أي لون أو مقاس خلص — هيظهر للعميل إن اللون أو المقاس ده مش متوفر.</span>
         </div>
         <div class="field full">
           <label>صور المنتج (تقدر تضيف أكتر من صورة)</label>
@@ -1042,7 +1061,7 @@ select option { background:#0d0c0a; color:var(--cream); }
   var SIZES=['S','M','L','XL','XXL','XXXL'];
 
   var products=[],categories=[],offers={},orders=[];
-  var editingProduct=null,editingCategory=null,currentPanel='dashboard',editingImages=[],editingColorImages={};
+  var editingProduct=null,editingCategory=null,currentPanel='dashboard',editingImages=[],editingColorImages={},editingSoldOutColors=[],editingSoldOutSizes=[];
   var editedCategoryIds=[],localCategories=null;
 
   var $=function(s,r){return (r||document).querySelector(s);};
@@ -1237,6 +1256,10 @@ select option { background:#0d0c0a; color:var(--cream); }
       var extra=[];
       if(sizes.length)extra.push('<span class="badge-mini">'+sizes.join(' · ')+'</span>');
       if(ar(p.note))extra.push('<span class="badge-mini">نوت</span>');
+      var soC=Array.isArray(p.soldOutColors)?p.soldOutColors:[];
+      var soS=Array.isArray(p.soldOutSizes)?p.soldOutSizes:[];
+      if(p.soldOut)extra.push('<span class="badge-mini" style="color:#f3b0a4">Sold Out</span>');
+      else if(soC.length||soS.length)extra.push('<span class="badge-mini" style="color:#f3b0a4">Sold Out ('+(soC.length+soS.length)+')</span>');
       return '<tr><td><div style="display:flex;align-items:center;gap:6px"><img class="thumb" src="'+esc(p.image)+'" alt="" onerror="this.style.opacity=.2" /><span class="badge-mini">'+((p.images&&p.images.length)||1)+' صور</span></div></td><td>'+esc(ar(p.name))+(extra.length?'<div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">'+extra.join('')+'</div>':'')+'</td><td>'+esc(en(p.name))+'</td><td>'+(catBadges||'—')+'</td><td style="color:var(--gold)">'+money(p.price)+'</td><td>'+(Number(p.discount)>0?'<span class="badge-mini">'+p.discount+'%</span>':'—')+'</td><td>'+(p.badge?'<span class="badge-mini">'+esc(ar(p.badge))+'</span>':'—')+'</td><td><div class="row-actions"><button type="button" class="btn-mini" data-product-edit="'+p.id+'">تعديل</button><button type="button" class="btn-mini danger" data-product-delete="'+p.id+'">حذف</button></div></td></tr>';
     }).join('')+'</tbody></table>';
   }
@@ -1351,6 +1374,21 @@ select option { background:#0d0c0a; color:var(--cream); }
       return '<div class="color-image-row"><span class="color-image-row__label">'+(info.bg?'<span class="color-option__chip" style="background:'+info.bg+'"></span>':'')+esc(info.name)+'</span><div class="cim-thumbs">'+thumbs+'</div></div>';
     }).join('');
   }
+  function renderSoldOutOptions(){
+    var box=$('#pSoldOutOptions');if(!box)return;
+    var colorIds=$$('#pColors input:checked').map(function(x){return x.value;});
+    var rawSizes=$$('#pSizes input:checked').map(function(x){return x.value;});
+    var sizeIds=SIZES.filter(function(s){return rawSizes.indexOf(s)>=0;});
+    var html='';
+    colorIds.forEach(function(cid){
+      var info=colorOptionInfo(cid);
+      html+='<div class="soldout-row"><span class="soldout-row__label">'+(info.bg?'<span class="color-option__chip" style="background:'+info.bg+'"></span>':'')+esc(info.name)+'</span><label class="soldout-check"><input type="checkbox" data-soldout-color="'+esc(cid)+'"'+(editingSoldOutColors.indexOf(cid)>=0?' checked':'')+' />Sold Out</label></div>';
+    });
+    sizeIds.forEach(function(sz){
+      html+='<div class="soldout-row"><span class="soldout-row__label">'+esc(sz)+'</span><label class="soldout-check"><input type="checkbox" data-soldout-size="'+esc(sz)+'"'+(editingSoldOutSizes.indexOf(sz)>=0?' checked':'')+' />Sold Out</label></div>';
+    });
+    box.innerHTML=html||'<div class="soldout-empty">اختار ألوان أو مقاسات أولاً.</div>';
+  }
 
   function openProduct(id){
     editingProduct=id||null;
@@ -1376,15 +1414,20 @@ select option { background:#0d0c0a; color:var(--cream); }
         if(v>=0&&v<all.length)editingColorImages[cid]=all[v];
         else if(ix<all.length)editingColorImages[cid]=all[ix];
       });
+      editingSoldOutColors=Array.isArray(p.soldOutColors)?p.soldOutColors.slice():[];
+      editingSoldOutSizes=Array.isArray(p.soldOutSizes)?p.soldOutSizes.slice():[];
+      $('#pSoldOut').checked=!!p.soldOut;
       $('#productModalTitle').textContent='تعديل منتج';
     }else{
       $('#productForm').reset();$('#pDiscount').value='0';$('#productModalTitle').textContent='منتج جديد';
-      editingImages=[];editingColorImages={};$('#pImages').value='';$('#pFiles').value='';
+      editingImages=[];editingColorImages={};editingSoldOutColors=[];editingSoldOutSizes=[];$('#pImages').value='';$('#pFiles').value='';
       $$('#pCats input').forEach(function(x,i){x.checked=(i===0);});
       $$('#pColors input').forEach(function(x,i){x.checked=(i===0);});
       $$('#pSizes input').forEach(function(x){x.checked=false;});
+      $('#pSoldOut').checked=false;
     }
     renderMultiPreview();
+    renderSoldOutOptions();
     openModal('productModal');
   }
 
@@ -1506,7 +1549,23 @@ select option { background:#0d0c0a; color:var(--cream); }
       this.value='';
     });
     $('#pImages').addEventListener('input',renderMultiPreview);
-    $('#pColors').addEventListener('change',renderColorImages);
+    $('#pColors').addEventListener('change',function(){renderColorImages();renderSoldOutOptions();});
+    $('#pSizes').addEventListener('change',renderSoldOutOptions);
+    $('#pSoldOutOptions').addEventListener('change',function(e){
+      var c=e.target.closest('[data-soldout-color]');
+      if(c){
+        var cid=c.getAttribute('data-soldout-color');
+        editingSoldOutColors=editingSoldOutColors.filter(function(x){return x!==cid;});
+        if(c.checked)editingSoldOutColors.push(cid);
+        return;
+      }
+      var s=e.target.closest('[data-soldout-size]');
+      if(s){
+        var sz=s.getAttribute('data-soldout-size');
+        editingSoldOutSizes=editingSoldOutSizes.filter(function(x){return x!==sz;});
+        if(s.checked)editingSoldOutSizes.push(sz);
+      }
+    });
     $('#pColorImages').addEventListener('click',function(e){
       var btn=e.target.closest('[data-cim-color]');if(!btn)return;
       var cid=btn.getAttribute('data-cim-color'),ix=Number(btn.getAttribute('data-cim-index'));
@@ -1546,7 +1605,9 @@ select option { background:#0d0c0a; color:var(--cream); }
         if(ix<0)ix=colorIds.indexOf(cid);
         if(ix>=0&&ix<images.length)colorImages[cid]=ix;
       });
-      var data={name:{ar:nameAr,en:nameEn},cat:catIds[0],cats:catIds,price:price,discount:Number($('#pDiscount').value)||0,badge:(badgeAr||badgeEn)?{ar:badgeAr,en:badgeEn}:null,image:images[0]||'',images:images,colors:colorIds,colorImages:colorImages,sizes:orderedSizes,details:{ar:$('#pDetails').value.trim(),en:''},fabric:$('#pFabric').value.trim(),note:note};
+      var soldOutColors=colorIds.filter(function(cid){return editingSoldOutColors.indexOf(cid)>=0;});
+      var soldOutSizes=orderedSizes.filter(function(sz){return editingSoldOutSizes.indexOf(sz)>=0;});
+      var data={name:{ar:nameAr,en:nameEn},cat:catIds[0],cats:catIds,price:price,discount:Number($('#pDiscount').value)||0,badge:(badgeAr||badgeEn)?{ar:badgeAr,en:badgeEn}:null,image:images[0]||'',images:images,colors:colorIds,colorImages:colorImages,soldOut:$('#pSoldOut').checked,soldOutColors:soldOutColors,soldOutSizes:soldOutSizes,sizes:orderedSizes,details:{ar:$('#pDetails').value.trim(),en:''},fabric:$('#pFabric').value.trim(),note:note};
       if(editingProduct){
         data.id=editingProduct;
         var p=products.find(function(x){return x.id===editingProduct;});
