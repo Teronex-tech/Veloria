@@ -1401,6 +1401,16 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     if(colors.length===1)return colors.slice();
     return colors.filter(function(cid){return colorImageIndex(p,cid)===ix;});
   }
+  function colorForImage(p,ix,preferred){
+    if(!p)return '';
+    var colors=(p&&Array.isArray(p.colors)&&p.colors.length)?p.colors:[COLORS[0].id];
+    if(colors.length===1)return colors[0];
+    var mapped=colors.filter(function(cid){return colorImageIndex(p,cid)===ix;});
+    if(!mapped.length)return '';
+    if(preferred&&mapped.indexOf(preferred)>=0)return preferred;
+    var avail=mapped.filter(function(cid){return !isColorSoldOut(p,cid);});
+    return avail[0]||mapped[0];
+  }
   function imageSoldOut(p,ix){
     if(!p)return false;
     if(p.soldOut)return true;
@@ -1822,9 +1832,18 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       if(thumb){
         var card=thumb.closest('.product-card');
         if(card){
-          var main=card.querySelector('[data-main]');
           var prod=products.find(function(x){return x.id===Number(thumb.getAttribute('data-pid'));});
           var ix=Number(thumb.getAttribute('data-ix'));
+          if(prod){
+            var currentColor=chosenColor(prod.id);
+            var imgColor=colorForImage(prod,ix,currentColor);
+            if(imgColor&&imgColor!==currentColor){
+              selectedColors[String(prod.id)]=imgColor;
+              saveState();renderProducts();
+              return;
+            }
+          }
+          var main=card.querySelector('[data-main]');
           var src=prod?productImages(prod)[ix]:null;
           if(main&&src)main.src=src;
           var overlay=card.querySelector('[data-soldout-overlay]');
