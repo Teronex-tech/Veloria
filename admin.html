@@ -1516,7 +1516,8 @@ select option { background:#0d0c0a; color:var(--cream); }
       var st=o.status||'new';var label=({new:'جديد',processing:'قيد المعالجة',done:'مكتمل'})[st]||st;
       var qty=(o.items||[]).reduce(function(s,i){return s+(Number(i.qty)||0);},0);
       var d=new Date(o.date);var date=isNaN(d.getTime())?String(o.date||''):(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
-      var pay=o.payment?(o.payment.method==='instapay'?'إنستا باي':('كاش'+((o.payment.proof||o.payment.hasProof)?' 📎':''))):'—';
+      var pm=o.payment||{};
+      var pay=!o.payment?'—':(pm.method==='instapay'?'إنستا باي':(pm.method==='cash'?('كاش'+((pm.proof||pm.hasProof)?' 📎':'')):((pm.method==='cod'||pm.method==='none')?'بدون ديبوزيت':'—')));
       return '<tr><td>'+esc(o.id)+'</td><td>'+esc(o.customer&&o.customer.name)+'</td><td dir="ltr">'+esc(o.customer&&o.customer.phone)+'</td><td>'+esc(o.governorate||'—')+'</td><td>'+qty+'</td><td style="color:var(--gold)">'+money(o.total)+'</td><td>'+money(o.shipping||0)+'</td><td>'+esc(pay)+'</td><td>'+esc(date)+'</td><td><span class="badge-mini status-'+esc(st)+'">'+esc(label)+'</span></td><td><div class="row-actions"><button type="button" class="btn-mini" data-order-view="'+esc(o.id)+'">تفاصيل</button><select data-order-status="'+esc(o.id)+'" style="padding:5px;background:#080807;border:1px solid var(--line);color:var(--cream);font-size:11px;border-radius:2px"><option value="new"'+(st==='new'?' selected':'')+'>جديد</option><option value="processing"'+(st==='processing'?' selected':'')+'>معالجة</option><option value="done"'+(st==='done'?' selected':'')+'>مكتمل</option></select><button type="button" class="btn-mini danger" data-order-delete="'+esc(o.id)+'">حذف</button></div></td></tr>';
     }).join('')+'</tbody></table>';
   }
@@ -1527,7 +1528,7 @@ select option { background:#0d0c0a; color:var(--cream); }
   }
 
   function renderPayments(){
-    var list=orders.filter(function(o){return o&&o.payment;});
+    var list=orders.filter(function(o){return o&&o.payment&&o.payment.method!=='cod'&&o.payment.method!=='none';});
     var paid=list.reduce(function(s,o){return s+(Number(o.shipping)||0);},0);
     var insta=list.filter(function(o){return o.payment.method==='instapay';}).length;
     var cash=list.filter(function(o){return o.payment.method==='cash';}).length;
@@ -1761,12 +1762,12 @@ select option { background:#0d0c0a; color:var(--cream); }
     var reserved=(o.items||[]).filter(function(i){return i.color;}).map(function(i){return esc(i.name)+': '+esc(i.color);});
     var reservedSizes=(o.items||[]).filter(function(i){return i.size;}).map(function(i){return esc(i.name)+': '+esc(i.size);});
     var pm=o.payment||{};
-    var payName=pm.method==='instapay'?'إنستا باي':(pm.method==='cash'?'محفظة كاش':'—');
+    var payName=pm.method==='instapay'?'إنستا باي':(pm.method==='cash'?'محفظة كاش':((pm.method==='cod'||pm.method==='none')?'بدون ديبوزيت (بورسعيد)':'—'));
     var extra='<div class="order-line"><span>المحافظة</span><span>'+esc(o.governorate||'—')+'</span></div>'+
       '<div class="order-line"><span>مدة الوصول</span><span>'+esc(o.deliveryTime||'—')+'</span></div>'+
       '<div class="order-line"><span>قيمة الشحن</span><span>'+money(o.shipping||0)+'</span></div>'+
       '<div class="order-line"><span>طريقة الدفع</span><span>'+esc(payName)+'</span></div>'+
-      '<div class="order-line"><span>حالة الدفع</span><span>'+esc(({pending:'بانتظار التأكيد',confirmed:'مؤكدة',rejected:'مرفوضة'})[pm.status||'pending']||'بانتظار التأكيد')+'</span></div>'+
+      '<div class="order-line"><span>حالة الدفع</span><span>'+esc(({pending:'بانتظار التأكيد',confirmed:'مؤكدة',rejected:'مرفوضة',not_required:'بدون ديبوزيت'})[pm.status||'pending']||'بانتظار التأكيد')+'</span></div>'+
       (reserved.length?'<div class="order-line"><span>الألوان المحجوزة</span><span>'+reserved.join(' · ')+'</span></div>':'')+
       (reservedSizes.length?'<div class="order-line"><span>المقاسات المحجوزة</span><span>'+reservedSizes.join(' · ')+'</span></div>':'')+
       (pm.proof?'<div class="proof-box"><strong>صورة الدفع:</strong><img src="'+pm.proof+'" alt="payment proof" /></div>':(pm.hasProof?'<div class="proof-box"><strong>صورة الدفع:</strong> محفوظة على الشيت — جاري تحميلها أو اضغط على «عرض الإيصال» في جدول المدفوعات.</div>':''));

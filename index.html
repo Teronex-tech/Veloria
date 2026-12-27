@@ -964,13 +964,13 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
             </div>
             <h4 class="policy-card__sub">مدة التوصيل</h4>
             <ul class="policy-list">
-              <li><strong>بورسعيد:</strong> يتم توصيل الطلبات خلال 5 أيام.</li>
+              <li><strong>بورسعيد:</strong> يتم توصيل الطلبات خلال 5 أيام، والحجز فوري بدون ديبوزيت (الشحن يُدفع عند الاستلام).</li>
               <li><strong>القاهرة والإسكندرية:</strong> يتم توصيل الطلبات خلال 7 إلى 10 أيام.</li>
               <li><strong>باقي المحافظات:</strong> يستغرق التوصيل من 10 أيام إلى أسبوعين.</li>
             </ul>
             <h4 class="policy-card__sub">ديبوزيت الشحن</h4>
             <p class="policy-text">ديبوزيت الشحن هو قيمة الشحن الخاصة بالطلب، ويتم دفعه مقدمًا عند تأكيد الأوردر.</p>
-            <p class="policy-text">لا يتم تأكيد أي أوردر أو البدء في تجهيزه إلا بعد دفع ديبوزيت الشحن، وتختلف قيمته حسب المحافظة ومكان التوصيل.</p>
+            <p class="policy-text">لا يتم تأكيد أي أوردر أو البدء في تجهيزه إلا بعد دفع ديبوزيت الشحن، وتختلف قيمته حسب المحافظة ومكان التوصيل (بورسعيد مستثناة: الحجز فوري بدون ديبوزيت).</p>
             <div class="policy-alert"><span class="policy-alert__icon" aria-hidden="true">⚠</span><span>يرجى العلم أن ديبوزيت الشحن غير قابل للاسترداد في حالة إلغاء الطلب أو رفض استلامه.</span></div>
             <h4 class="policy-card__sub">ملاحظات مهمة</h4>
             <ul class="policy-list">
@@ -1012,13 +1012,13 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
             </div>
             <h4 class="policy-card__sub">Delivery Time</h4>
             <ul class="policy-list">
-              <li><strong>Port Said:</strong> Orders are delivered within 5 days.</li>
+              <li><strong>Port Said:</strong> Orders are delivered within 5 days, with instant booking and no deposit (shipping is paid on delivery).</li>
               <li><strong>Cairo &amp; Alexandria:</strong> Orders are delivered within 7 to 10 days.</li>
               <li><strong>Other governorates:</strong> Delivery takes from 10 days up to two weeks.</li>
             </ul>
             <h4 class="policy-card__sub">Shipping Deposit</h4>
             <p class="policy-text">The shipping deposit is the shipping cost of your order, paid in advance when the order is confirmed.</p>
-            <p class="policy-text">No order is confirmed or prepared until the shipping deposit is paid. The amount varies by governorate and delivery location.</p>
+            <p class="policy-text">No order is confirmed or prepared until the shipping deposit is paid. The amount varies by governorate and delivery location (Port Said is exempt: instant booking with no deposit).</p>
             <div class="policy-alert"><span class="policy-alert__icon" aria-hidden="true">⚠</span><span>Please note that the shipping deposit is non-refundable if the order is cancelled or refused upon delivery.</span></div>
             <h4 class="policy-card__sub">Important Notes</h4>
             <ul class="policy-list">
@@ -1122,7 +1122,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
           <div class="checkout-summary"><span data-i18n="ck_ship">الشحن</span><strong id="ckShip">0</strong></div>
           <div class="checkout-summary checkout-summary--total"><span data-i18n="ck_total">الإجمالي</span><strong id="ckTotal">0</strong></div>
         </div>
-        <button type="submit" class="btn btn--gold btn--block"><span data-i18n="ck_submit">تأكيد البيانات والدفع</span><span class="btn__shine"></span></button>
+        <button type="submit" class="btn btn--gold btn--block"><span id="ckSubmitLabel" data-i18n="ck_submit">تأكيد البيانات والدفع</span><span class="btn__shine"></span></button>
       </form>
     </div>
 
@@ -1244,7 +1244,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       cart_title:'سلة التسوق',cart_total:'الإجمالي',cart_checkout:'إتمام الطلب',cart_empty:'سلتك فارغة حالياً',cart_qty:'الكمية',cart_remove:'إزالة',
       add_to_cart:'أضف للسلة',add_aria:'أضف إلى السلة',toast_added:'أُضيفت القطعة إلى سلتك ✦',
       offer_discount:'خصم',offer_bogo:'اشترِ قطعتين والثالثة هدية ✦',offer_gift:'هدية مجانية',offer_saving:'وفّرت',
-      checkout_title:'بيانات الطلب',ck_name:'الاسم الكامل *',ck_phone:'رقم الجوال *',ck_email:'البريد الإلكتروني',ck_address:'العنوان *',ck_gov:'المحافظة *',ck_notes:'ملاحظات',ck_items_total:'المنتجات',ck_ship:'الشحن',ck_total:'الإجمالي',ck_submit:'تأكيد البيانات والدفع',ck_ship_note:'الشحن: ',ck_ship_time:' | مدة الوصول: ',
+      checkout_title:'بيانات الطلب',ck_name:'الاسم الكامل *',ck_phone:'رقم الجوال *',ck_email:'البريد الإلكتروني',ck_address:'العنوان *',ck_gov:'المحافظة *',ck_notes:'ملاحظات',ck_items_total:'المنتجات',ck_ship:'الشحن',ck_total:'الإجمالي',ck_submit:'تأكيد البيانات والدفع',ck_ship_note:'الشحن: ',ck_ship_time:' | مدة الوصول: ',no_deposit_note:'الحجز لبورسعيد فوري بدون ديبوزيت — الشحن يُدفع عند الاستلام.',ck_submit_nodeposit:'تأكيد الحجز فوراً (بدون ديبوزيت)',
       pay_title:'دفع قيمة الشحن',pay_lead:'عشان نأكد حجزك، ادفع قيمة التوصيل فقط:',pay_insta:'إنستا باي',pay_insta_note:'ادفع عبر رابط الإنستا باي الآمن',pay_open_link:'افتح رابط الدفع',pay_cash:'محفظة كاش',pay_cash_num:'حوّل على',pay_proof:'ارفق صورة الدفع للتأكيد *',pay_confirm:'تأكيد الحجز',pay_select:'اختار طريقة الدفع أولاً',pay_need_proof:'ارفق صورة الدفع عشان نأكد الحجز',
       ck_done:'تم استلام طلبك!',ck_done_desc:'هنتواصل معاك قريباً لتأكيد التوصيل.',ck_done_btn:'تمام',ck_invalid:'اكتب الاسم ورقم الجوال لينا.',ck_need_address:'اكتب العنوان عشان نكمل الأوردر.',ck_order_no:'رقم طلبك',
       qv_color:'اللون',qv_details:'تفاصيل المنتج',qv_fabric:'الخامة',color:'اللون:',qv_size:'المقاس',qv_note:'ملاحظة',size:'المقاس:',
@@ -1269,7 +1269,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       cart_title:'Shopping cart',cart_total:'Total',cart_checkout:'Checkout',cart_empty:'Your cart is empty',cart_qty:'Qty',cart_remove:'Remove',
       add_to_cart:'Add to cart',add_aria:'Add to cart',toast_added:'Item added to your cart ✦',
       offer_discount:'Discount',offer_bogo:'Buy 2, get the 3rd free ✦',offer_gift:'FREE gift',offer_saving:'You saved',
-      checkout_title:'Order details',ck_name:'Full name *',ck_phone:'Phone number *',ck_email:'Email',ck_address:'Address *',ck_gov:'Governorate *',ck_notes:'Notes',ck_items_total:'Items',ck_ship:'Shipping',ck_total:'Total',ck_submit:'Confirm details & pay',ck_ship_note:'Shipping: ',ck_ship_time:' | Delivery time: ',
+      checkout_title:'Order details',ck_name:'Full name *',ck_phone:'Phone number *',ck_email:'Email',ck_address:'Address *',ck_gov:'Governorate *',ck_notes:'Notes',ck_items_total:'Items',ck_ship:'Shipping',ck_total:'Total',ck_submit:'Confirm details & pay',ck_ship_note:'Shipping: ',ck_ship_time:' | Delivery time: ',no_deposit_note:'Port Said bookings are confirmed instantly with no deposit — shipping is paid on delivery.',ck_submit_nodeposit:'Confirm booking now (no deposit)',
       pay_title:'Pay shipping only',pay_lead:'To confirm your booking, pay the delivery fee only:',pay_insta:'InstaPay',pay_insta_note:'Pay securely through InstaPay link',pay_open_link:'Open payment link',pay_cash:'Vodafone Cash',pay_cash_num:'Send to',pay_proof:'Attach payment screenshot *',pay_confirm:'Confirm booking',pay_select:'Please choose a payment method',pay_need_proof:'Please attach the payment screenshot',
       ck_done:'Order received!',ck_done_desc:'We will contact you shortly to confirm delivery.',ck_done_btn:'Done',ck_invalid:'Please enter your name and phone number.',ck_need_address:'Please enter your address to complete the order.',ck_order_no:'Your order number',
       qv_color:'Color',qv_details:'Product details',qv_fabric:'Fabric',color:'Color:',qv_size:'Size',qv_note:'Note',size:'Size:',
@@ -1867,15 +1867,42 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     var sel=$('#ckGov');
     sel.innerHTML=SHIPPING.map(function(s){return '<option value="'+s.id+'">'+(lang==='ar'?s.ar:s.en)+' — '+money(s.price)+'</option>';}).join('');
   }
+  function isNoDepositShipping(s){
+    return !!(s&&(String(s.ar||'').trim()==='بورسعيد'||String(s.en||'').trim().toLowerCase()==='port said'));
+  }
+  function completeOrder(order,payment){
+    order.id='VLR-'+Date.now();
+    order.date=new Date().toISOString();
+    order.status='new';
+    order.payment=payment;
+    orders.unshift(order);
+    enqueueOrder(clone(order));
+    idbGetP('orders').then(function(latest){
+      var list=Array.isArray(latest)?latest.slice():orders.slice();
+      if(!list.some(function(o){return o&&String(o.id)===String(order.id);}))list.unshift(order);
+      orders=list;return saveOrders(list);
+    }).then(function(){broadcast('orders-updated');});
+    cart=[];saveState();renderCart();
+    $('#orderNumber').textContent=I18N[lang].ck_order_no+': '+order.id;
+    $('#checkoutFormWrap').style.display='none';
+    $('#checkoutPayment').style.display='none';
+    $('#checkoutSuccess').style.display='';
+    $('#checkoutForm').reset();
+    $('#proofField').style.display='none';$('#payProof').value='';$('#payPreview').style.display='none';$('#payError').textContent='';
+    pendingOrder=null;payMethod='';payProofData='';payProofProcessing=false;
+  }
   function updateCheckoutTotals(){
     if(!$('#ckGov'))return;
     var tt=totals(),s=currentShipping(),note=$('#ckShipNote');
+    var noDeposit=isNoDepositShipping(s);
     $('#ckItemsTotal').textContent=money(tt.total);
     $('#ckShip').textContent=money(s.price);
     $('#ckTotal').textContent=money(tt.total+s.price);
     $('#payAmount').textContent=money(s.price);
     note.style.display='';
-    note.innerHTML='<strong>'+(lang==='ar'?s.ar:s.en)+'</strong><br />'+I18N[lang].ck_ship_note+money(s.price)+I18N[lang].ck_ship_time+(lang==='ar'?s.timeAr:s.timeEn);
+    note.innerHTML='<strong>'+(lang==='ar'?s.ar:s.en)+'</strong><br />'+I18N[lang].ck_ship_note+money(s.price)+I18N[lang].ck_ship_time+(lang==='ar'?s.timeAr:s.timeEn)+(noDeposit?'<br /><span style="color:var(--gold)">'+I18N[lang].no_deposit_note+'</span>':'');
+    var lbl=$('#ckSubmitLabel');
+    if(lbl)lbl.textContent=noDeposit?I18N[lang].ck_submit_nodeposit:I18N[lang].ck_submit;
   }
 
   function renderCart(){
@@ -2153,7 +2180,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       if(!name||!phone){showToast(I18N[lang].ck_invalid);return;}
       if(!address){showToast(I18N[lang].ck_need_address);return;}
       var tt=totals(),s=currentShipping();
-      pendingOrder={
+      var order={
         customer:{name:name,phone:phone,email:$('#ckEmail').value.trim(),address:address,notes:$('#ckNotes').value.trim()},
         items:tt.lines.map(function(x){return {id:x.p.id,name:t(x.p.name),color:x.color?colorLabel(x.color):'',size:x.size||'',price:x.unit,qty:x.qty,free:x.free,pair:!!x.pair,line:x.line};}),
         subtotal:tt.lines.reduce(function(s2,x){return s2+x.qty*(Number(x.p.price)||0);},0),
@@ -2161,6 +2188,11 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       };
       payMethod='';payProofData='';payProofProcessing=false;$$('.pay-choice').forEach(function(b){b.classList.remove('is-selected');});
       $('#proofField').style.display='none';$('#payProof').value='';$('#payPreview').style.display='none';$('#payError').textContent='';
+      if(isNoDepositShipping(s)){
+        completeOrder(order,{method:'cod',proof:'',status:'not_required'});
+        return;
+      }
+      pendingOrder=order;
       $('#checkoutFormWrap').style.display='none';$('#checkoutPayment').style.display='';
       updateCheckoutTotals();
     });
@@ -2172,20 +2204,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
       var proof=payProofData||$('#payPreview').src||'';
       if(!proof){$('#payError').textContent=I18N[lang].pay_need_proof;return;}
       if(!pendingOrder)return;
-      var newOrder=pendingOrder;
-      newOrder.id='VLR-'+Date.now();newOrder.date=new Date().toISOString();newOrder.status='new';
-      newOrder.payment={method:payMethod,proof:proof,status:'pending'};
-      orders.unshift(newOrder);
-      enqueueOrder(clone(newOrder));
-      idbGetP('orders').then(function(latest){
-        var list=Array.isArray(latest)?latest.slice():orders.slice();
-        if(!list.some(function(o){return o&&String(o.id)===String(newOrder.id);}))list.unshift(newOrder);
-        orders=list;return saveOrders(list);
-      }).then(function(){broadcast('orders-updated');});
-      cart=[];saveState();renderCart();
-      $('#orderNumber').textContent=I18N[lang].ck_order_no+': '+newOrder.id;
-      $('#checkoutPayment').style.display='none';$('#checkoutSuccess').style.display='';
-      $('#checkoutForm').reset();pendingOrder=null;payMethod='';payProofData='';payProofProcessing=false;
+      completeOrder(pendingOrder,{method:payMethod,proof:proof,status:'pending'});
     });
 
     if(broadcastCh){
