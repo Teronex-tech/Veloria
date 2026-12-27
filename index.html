@@ -1527,6 +1527,23 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
     if(item&&item.id)return {order:item,sentPlain:false,sentBridge:false};
     return null;
   }
+  function stripOrderProof(order){
+    var copy=clone(order);
+    if(copy.payment){
+      if(copy.payment.proof)copy.payment.proofUnavailable=true;
+      delete copy.payment.proof;
+    }
+    return copy;
+  }
+  function checkOrderExists(id){
+    return jsonpGet({action:'orderProof',id:String(id)},15000).then(function(res){
+      if(res&&typeof res==='object'&&!Array.isArray(res)){
+        if(res.id&&String(res.id)===String(id))return true;
+        if(res.ok===false&&res.error==='not_found')return false;
+      }
+      return null;
+    }).catch(function(){return null;});
+  }
   function persistOrderQueue(){return idbSetP('order_queue',orderQueue);}
   function scheduleOrderRetry(){
     if(queueRetryTimer)return;
@@ -1546,7 +1563,24 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
           if(!ok){scheduleOrderRetry();return false;}
           item.sentPlain=true;await persistOrderQueue();
         }
-        if(!indexCaps.ordersV2&&!item.sentBridge){
+        if(indexCaps.ordersV2){
+          if(!item.verified){
+            var exists=await checkOrderExists(order.id);
+            if(exists===false){
+              // الشيت رفض الطلب الأول (مثلاً صلاحية Drive) — أعد إرساله بدون صورة الإيصال عشان الطلب ميتضيعش
+              var okFallback=await postOrderToSheet(stripOrderProof(order));
+              if(okFallback){
+                item.sentProofless=true;await persistOrderQueue();
+                var exists2=await checkOrderExists(order.id);
+                if(exists2===true)item.verified=true;
+              }
+            }else if(exists===true){
+              item.verified=true;
+            }
+            await persistOrderQueue();
+            if(!item.verified){scheduleOrderRetry();return false;}
+          }
+        }else if(!item.sentBridge){
           var okBridge=await postOrderToSheet({action:'upsertProduct',product:{id:'__order__'+order.id,order:order}});
           if(!okBridge){scheduleOrderRetry();return false;}
           item.sentBridge=true;await persistOrderQueue();

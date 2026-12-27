@@ -1131,7 +1131,7 @@ select option { background:#0d0c0a; color:var(--cream); }
 
   // Google Sheets / Drive sync (Apps Script Web App)
   var SHEET_URL='https://script.google.com/macros/s/AKfycbx0UXXllWhuV_KB3aeNznhZZfl3OIkQnLZszhU1iWenNomGD8ppS3XpWoX4F17XpuEBZg/exec';
-  var serverCaps={ordersV2:false};
+  var serverCaps={ordersV2:false,safeSave:false};
   var outbox=[];
   var mutationSeq=0;
   var flushPromise=null,flushRetryTimer=null,refreshingPromise=null,capsPromise=null;
@@ -1158,6 +1158,7 @@ select option { background:#0d0c0a; color:var(--cream); }
     if(capsPromise)return capsPromise;
     capsPromise=jsonpGet({action:'capabilities'},15000).then(function(res){
       serverCaps.ordersV2=!!(res&&typeof res==='object'&&!Array.isArray(res)&&Array.isArray(res.capabilities)&&res.capabilities.indexOf('ordersV2')>=0);
+      serverCaps.safeSave=!!(res&&typeof res==='object'&&!Array.isArray(res)&&Array.isArray(res.capabilities)&&res.capabilities.indexOf('safeSave')>=0);
       return serverCaps;
     }).catch(function(){capsPromise=null;return serverCaps;});
     return capsPromise;
@@ -1301,6 +1302,7 @@ select option { background:#0d0c0a; color:var(--cream); }
   function detectCapsFromCatalog(list){
     if(list&&typeof list==='object'&&!Array.isArray(list)&&Array.isArray(list.capabilities)){
       serverCaps.ordersV2=list.capabilities.indexOf('ordersV2')>=0;
+      serverCaps.safeSave=list.capabilities.indexOf('safeSave')>=0;
     }
   }
   function applyOutboxToCatalog(rows,settings){
@@ -1417,9 +1419,11 @@ select option { background:#0d0c0a; color:var(--cream); }
         detectCapsFromCatalog(catRes.data);
         changed=applyCatalogSnapshot(catRes.data,true)||changed;
         lastCatalogRefresh=Date.now();
-        if(!serverCaps.ordersV2&&!warnedLegacyScript){
+        if((!serverCaps.ordersV2||!serverCaps.safeSave)&&!warnedLegacyScript){
           warnedLegacyScript=true;
-          setTimeout(function(){showToast('لتفعيل مزامنة الطلبات بين الأجهزة: حدّث كود Apps Script من ملف APPS_SCRIPT.txt');},700);
+          setTimeout(function(){
+            showToast(!serverCaps.ordersV2?'لتفعيل مزامنة الطلبات بين الأجهزة: حدّث كود Apps Script من ملف APPS_SCRIPT.txt':'مطلوب تحديث كود Apps Script وتفعيل صلاحية Drive من APPS_SCRIPT.txt عشان صور الدفع والمنتجات تشتغل صح');
+          },700);
         }
       }
       var pendingOrderOps=outbox.some(function(op){return op.type==='order'||op.type==='updateOrder'||op.type==='deleteOrder'||op.type==='bridgeUpsertOrder'||op.type==='bridgeDeleteOrder';});

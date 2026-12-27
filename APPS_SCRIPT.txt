@@ -46,9 +46,15 @@ function materializeValue(v, cache) {
     if (v.indexOf('data:image/') === 0) {
       var key = v;
       if (cache[key]) return cache[key];
-      var url = dataUrlToDriveUrl(v);
-      cache[key] = url;
-      return url;
+      try {
+        var url = dataUrlToDriveUrl(v);
+        cache[key] = url;
+        return url;
+      } catch (err) {
+        // Drive may not be authorized/available yet — never fail saving the product/order because of an image.
+        cache[key] = v;
+        return v;
+      }
     }
     return v;
   }
@@ -110,7 +116,7 @@ function doGet(e) {
   var action = p.action || '';
   try {
     if (action === 'capabilities') {
-      return jsonp(cb, { ok: true, version: 2, capabilities: ['ordersV2'] });
+      return jsonp(cb, { ok: true, version: 2, capabilities: ['ordersV2', 'safeSave'] });
     }
     if (action === 'orders') {
       return jsonp(cb, readOrders(false));
@@ -124,7 +130,7 @@ function doGet(e) {
       return jsonp(cb, {
         ok: true,
         version: 2,
-        capabilities: ['ordersV2'],
+        capabilities: ['ordersV2', 'safeSave'],
         products: cat.products,
         settings: cat.settings
       });
