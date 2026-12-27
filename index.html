@@ -1552,6 +1552,7 @@ button { cursor: pointer; border: 0; background: none; color: inherit; }
           item.sentBridge=true;await persistOrderQueue();
         }
         orderQueue.shift();await persistOrderQueue();
+        broadcast('orders-updated');
       }
       if(orderQueue.length)scheduleOrderRetry();
       return orderQueue.length===0;

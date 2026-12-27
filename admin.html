@@ -1135,7 +1135,7 @@ select option { background:#0d0c0a; color:var(--cream); }
   var outbox=[];
   var mutationSeq=0;
   var flushPromise=null,flushRetryTimer=null,refreshingPromise=null,capsPromise=null;
-  var lastCatalogRefresh=0,lastOrdersRefresh=0,lastCatalogSig='',lastOrdersSig='',warnedLegacyScript=false,lastRefreshFailed=false;
+  var lastCatalogRefresh=0,lastOrdersRefresh=0,lastCatalogSig='',lastOrdersSig='',warnedLegacyScript=false,lastRefreshFailed=false,pendingIndexOrders=[];
   var broadcastCh=null;try{broadcastCh=new BroadcastChannel('veloria-sync');}catch(e){}
   function broadcast(type){try{if(broadcastCh)broadcastCh.postMessage({type:type,ts:Date.now()});}catch(e){}}
 
@@ -1353,23 +1353,35 @@ select option { background:#0d0c0a; color:var(--cream); }
       renderAll();
       if(broadcastChange)broadcast('catalog-updated');
     }
-    if(parsed.bridgeOrders&&parsed.bridgeOrders.length){
-      applyOrdersSnapshot(parsed.bridgeOrders,false);
+    if(!serverCaps.ordersV2){
+      applyOrdersSnapshot(parsed.bridgeOrders||[],false,true);
     }
     return changed;
   }
   function ordersSignature(list){
     return list.map(function(o){return String(o.id)+':'+(o.status||'')+':'+((o.payment&&o.payment.status)||'')+':'+((o.payment&&(o.payment.proof?'1':o.payment.hasProof?'h':'0'))||'');}).join('|');
   }
-  function mergeOrders(sheetOrders,localOrders){
+  function loadPendingIndexOrders(){
+    return idbGetP('order_queue').then(function(q){
+      pendingIndexOrders=(Array.isArray(q)?q:[]).map(function(it){return it&&it.order?it.order:it;}).filter(function(o){return o&&o.id;});
+      return pendingIndexOrders;
+    }).catch(function(){return pendingIndexOrders;});
+  }
+  function mergeOrders(sheetOrders,localOrders,canonical,pendingOrders){
     var map={},ids=[];
     function set(o){if(!o||!o.id)return;if(!map[o.id])ids.push(o.id);map[o.id]=o;}
     (Array.isArray(sheetOrders)?sheetOrders:[]).forEach(function(o){set(clone(o));});
     (Array.isArray(localOrders)?localOrders:[]).forEach(function(lo){
       if(!lo||!lo.id)return;
       var so=map[lo.id];
-      if(!so){set(clone(lo));}
+      if(!so){if(!canonical)set(clone(lo));}
       else if(lo.payment&&lo.payment.proof&&so.payment&&so.payment.hasProof&&!so.payment.proof){so.payment.proof=lo.payment.proof;}
+    });
+    (Array.isArray(pendingOrders)?pendingOrders:[]).forEach(function(po){
+      if(!po||!po.id)return;
+      var so=map[po.id];
+      if(!so){set(clone(po));}
+      else if(po.payment&&po.payment.proof&&so.payment&&so.payment.hasProof&&!so.payment.proof){so.payment.proof=po.payment.proof;}
     });
     outbox.forEach(function(op){
       if((op.type==='order'||op.type==='bridgeUpsertOrder')&&op.order){set(clone(op.order));}
@@ -1384,8 +1396,8 @@ select option { background:#0d0c0a; color:var(--cream); }
     list.sort(function(a,b){var da=new Date(a.date||0).getTime()||0,db=new Date(b.date||0).getTime()||0;return db-da;});
     return list;
   }
-  function applyOrdersSnapshot(sheetOrders,force){
-    var merged=mergeOrders(sheetOrders,orders);
+  function applyOrdersSnapshot(sheetOrders,force,canonical){
+    var merged=mergeOrders(sheetOrders,orders,!!canonical,pendingIndexOrders);
     var sig=ordersSignature(merged);
     var changed=force||sig!==lastOrdersSig;
     orders=merged;lastOrdersSig=sig;saveOrders(orders);
@@ -1397,6 +1409,7 @@ select option { background:#0d0c0a; color:var(--cream); }
     var seq=mutationSeq;
     refreshingPromise=(async function(){
       var changed=false;lastRefreshFailed=false;
+      await loadPendingIndexOrders();
       var catRes=await fetchCatalogFromSheet().then(function(d){return {ok:true,data:d};},function(e){return {ok:false,error:e};});
       if(mutationSeq!==seq){setTimeout(function(){refreshAllFromSheet(false);},1500);return false;}
       if(!catRes.ok)lastRefreshFailed=true;
@@ -1414,7 +1427,8 @@ select option { background:#0d0c0a; color:var(--cream); }
         var ordRes=await fetchOrdersFromSheet().then(function(d){return {ok:true,data:d};},function(e){return {ok:false,error:e};});
         if(mutationSeq!==seq){setTimeout(function(){refreshAllFromSheet(false);},1500);return changed;}
         if(ordRes.ok&&looksLikeOrders(ordRes.data)){
-          var ordersChanged=applyOrdersSnapshot(ordRes.data,force)||false;
+          await loadPendingIndexOrders();
+          var ordersChanged=applyOrdersSnapshot(ordRes.data,force,true)||false;
           changed=ordersChanged||changed;
           lastOrdersRefresh=Date.now();
         }
@@ -1427,13 +1441,15 @@ select option { background:#0d0c0a; color:var(--cream); }
     return refreshingPromise;
   }
   function refreshOrdersOnly(){
-    if(!serverCaps.ordersV2||refreshingPromise||flushPromise||document.visibilityState==='hidden')return;
+    if(!serverCaps.ordersV2||refreshingPromise||flushPromise)return;
+    if(typeof document!=='undefined'&&document.visibilityState==='hidden')return;
     if(outbox.some(function(op){return op.type==='order'||op.type==='updateOrder'||op.type==='deleteOrder'||op.type==='bridgeUpsertOrder'||op.type==='bridgeDeleteOrder';}))return;
     var seq=mutationSeq;
-    fetchOrdersFromSheet().then(function(list){
+    Promise.all([fetchOrdersFromSheet(),loadPendingIndexOrders()]).then(function(res){
       if(mutationSeq!==seq)return;
+      var list=res[0];
       if(looksLikeOrders(list)){
-        applyOrdersSnapshot(list,false);
+        applyOrdersSnapshot(list,false,true);
         lastOrdersRefresh=Date.now();
       }
     }).catch(function(){});
@@ -1594,12 +1610,12 @@ select option { background:#0d0c0a; color:var(--cream); }
     currentPanel=name;
     $$('.side-link').forEach(function(b){b.classList.toggle('is-active',b.getAttribute('data-panel')===name);});
     $$('.panel').forEach(function(p){p.classList.toggle('is-active',p.id==='panel-'+name);});
-    if(name==='orders')renderOrders();
-    if(name==='payments')renderPayments();
+    if(name==='orders'){renderOrders();refreshOrdersOnly();}
+    if(name==='payments'){renderPayments();refreshOrdersOnly();}
     if(name==='products')renderProducts();
     if(name==='categories')renderCategories();
     if(name==='offers')renderOffers();
-    if(name==='dashboard'){renderStats();renderOrders();}
+    if(name==='dashboard'){renderStats();renderOrders();refreshOrdersOnly();}
   }
 
   function compressImageFile(file,cb){
@@ -1773,8 +1789,9 @@ select option { background:#0d0c0a; color:var(--cream); }
     initAdminData();
   }
   async function initAdminData(){
-    var res=await Promise.all([idbGetP('settings'),idbGetP('products'),idbGetP('orders'),idbGetP('outbox')]);
+    var res=await Promise.all([idbGetP('settings'),idbGetP('products'),idbGetP('orders'),idbGetP('outbox'),idbGetP('order_queue')]);
     outbox=Array.isArray(res[3])?res[3]:[];
+    pendingIndexOrders=(Array.isArray(res[4])?res[4]:[]).map(function(it){return it&&it.order?it.order:it;}).filter(function(o){return o&&o.id;});
     if(res[0]){
       if(Array.isArray(res[0].categories)&&res[0].categories.length)categories=res[0].categories;
       if(res[0].offers&&typeof res[0].offers==='object')offers=normalizeOffers(res[0].offers);
@@ -1822,7 +1839,13 @@ select option { background:#0d0c0a; color:var(--cream); }
       var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='veloria-orders.csv';a.click();
     });
     window.addEventListener('online',function(){flushOutbox();if(isLoggedIn)manualRefresh(false);});
-    document.addEventListener('visibilitychange',function(){if(!document.hidden&&isLoggedIn&&Date.now()-lastCatalogRefresh>20000)manualRefresh(false);});
+    document.addEventListener('visibilitychange',function(){
+      if(document.hidden||!isLoggedIn)return;
+      refreshOrdersOnly();
+      if(Date.now()-lastCatalogRefresh>20000)manualRefresh(false);
+    });
+    window.addEventListener('focus',function(){if(isLoggedIn)refreshOrdersOnly();});
+    window.addEventListener('pageshow',function(){if(isLoggedIn)refreshOrdersOnly();});
     setInterval(function(){if(isLoggedIn&&!document.hidden)refreshOrdersOnly();},12000);
     setInterval(function(){if(isLoggedIn&&!document.hidden&&Date.now()-lastCatalogRefresh>90000)refreshAllFromSheet(false);},30000);
     setInterval(function(){if(isLoggedIn&&outbox.length)flushOutbox();},15000);
@@ -1830,10 +1853,9 @@ select option { background:#0d0c0a; color:var(--cream); }
       broadcastCh.onmessage=function(ev){
         var msg=ev&&ev.data;if(!msg)return;
         if(msg.type==='orders-updated'){
-          idbGetP('orders').then(function(local){
-            if(Array.isArray(local)&&local.length){
-              applyOrdersSnapshot(orders.concat(local),false);
-            }
+          loadPendingIndexOrders().then(function(){
+            applyOrdersSnapshot(orders,false,true);
+            if(serverCaps.ordersV2)refreshOrdersOnly();
           });
         }else if(msg.type==='catalog-updated'){
           if(document.querySelector('.modal.is-open'))return;
