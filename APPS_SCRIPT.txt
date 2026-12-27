@@ -1,76 +1,476 @@
+/**
+ * Veloria backend (Google Apps Script) — v2
+ * الصق الكود ده في Apps Script ثم Deploy > New deployment > Web app
+ * Execute as: Me | Who has access: Anyone
+ * (بعد التعديل اعمل New version / Manage deployments > Edit > Version: New version > Deploy)
+ */
 var ORDER_SHEET = 'Orders';
 var PRODUCT_SHEET = 'Products';
 var CHUNK = 30000;
+var IMG_FOLDER_NAME = 'Veloria Images';
+var IMG_URL_PREFIX = 'https://lh3.googleusercontent.com/d/';
 
-function doGet(e) {
-  var cb = (e && e.parameter && e.parameter.callback) || 'callback';
-  var list = [];
-  try {
-    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PRODUCT_SHEET);
-    if (sh && sh.getLastRow() > 0) {
-      sh.getDataRange().getValues().forEach(function (r) {
-        if (!r || !r[0]) return;
-        try {
-          var p = JSON.parse(r.slice(1).join(''));
-          if (p && p.id) list.push(p);
-        } catch (err) {}
-      });
+/* ---------------- Images: keep base64 out of sheets ---------------- */
+
+function getImageFolder() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('VELORIA_IMG_FOLDER_ID');
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (err) {}
+  }
+  var it = DriveApp.getFoldersByName(IMG_FOLDER_NAME);
+  var folder = it.hasNext() ? it.next() : DriveApp.createFolder(IMG_FOLDER_NAME);
+  try { folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) {}
+  props.setProperty('VELORIA_IMG_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function dataUrlToDriveUrl(dataUrl) {
+  var m = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+  if (!m) return dataUrl;
+  var mime = m[1];
+  var b64 = m[2].replace(/\s+/g, '');
+  var ext = mime.split('/')[1].toLowerCase();
+  if (ext === 'jpeg') ext = 'jpg';
+  if (ext === 'svg+xml') ext = 'svg';
+  var bytes = Utilities.base64Decode(b64);
+  var folder = getImageFolder();
+  var blob = Utilities.newBlob(bytes, mime, 'veloria-' + Utilities.getUuid() + '.' + ext);
+  var file = folder.createFile(blob);
+  try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) {}
+  return IMG_URL_PREFIX + file.getId();
+}
+
+function materializeValue(v, cache) {
+  if (typeof v === 'string') {
+    if (v.indexOf('data:image/') === 0) {
+      var key = v;
+      if (cache[key]) return cache[key];
+      var url = dataUrlToDriveUrl(v);
+      cache[key] = url;
+      return url;
     }
-  } catch (err) {}
-  return ContentService.createTextOutput(cb + '(' + JSON.stringify(list) + ');')
+    return v;
+  }
+  if (Array.isArray(v)) {
+    return v.map(function (x) { return materializeValue(x, cache); });
+  }
+  if (v && typeof v === 'object') {
+    var out = {};
+    Object.keys(v).forEach(function (k) { out[k] = materializeValue(v[k], cache); });
+    return out;
+  }
+  return v;
+}
+
+function materializeObject(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  return materializeValue(obj, {});
+}
+
+// Run once from the Apps Script editor if any old base64 images are still in the sheet.
+function migrateAllEmbeddedImagesToDrive() {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss.getSheetByName(PRODUCT_SHEET);
+    if (!sh || sh.getLastRow() < 1) return;
+    var rows = sh.getDataRange().getValues();
+    var changed = 0;
+    rows.forEach(function (r, i) {
+      if (!r || !r[0]) return;
+      try {
+        var obj = parseRowObject(r);
+        if (!obj) return;
+        var next = materializeObject(obj);
+        var before = JSON.stringify(obj), after = JSON.stringify(next);
+        if (before !== after) {
+          ensureColumns(sh, jsonToRow(next).length);
+          writeRow(sh, i + 1, jsonToRow(next));
+          changed++;
+        }
+      } catch (err) {}
+    });
+    Logger.log('Migrated rows: ' + changed);
+  } finally {
+    try { lock.releaseLock(); } catch (err2) {}
+  }
+}
+
+function jsonp(cb, data) {
+  var name = String(cb || 'callback').replace(/[^A-Za-z0-9_$]/g, '') || 'callback';
+  return ContentService.createTextOutput(name + '(' + JSON.stringify(data) + ');')
     .setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
 
-function doPost(e) {
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  var cb = p.callback || 'callback';
+  var action = p.action || '';
   try {
-    var d = JSON.parse(e.postData.contents);
+    if (action === 'capabilities') {
+      return jsonp(cb, { ok: true, version: 2, capabilities: ['ordersV2'] });
+    }
+    if (action === 'orders') {
+      return jsonp(cb, readOrders(false));
+    }
+    if (action === 'orderProof') {
+      var full = readOrderById(String(p.id || ''), true);
+      return jsonp(cb, full || { ok: false, error: 'not_found' });
+    }
+    if (action === 'products' || action === 'catalog') {
+      var cat = readCatalog();
+      return jsonp(cb, {
+        ok: true,
+        version: 2,
+        capabilities: ['ordersV2'],
+        products: cat.products,
+        settings: cat.settings
+      });
+    }
+    // Legacy callers (no action) get the old array format (including __settings__ row).
+    var legacy = readCatalog();
+    var items = legacy.settings ? legacy.products.concat([legacy.settings]) : legacy.products;
+    return jsonp(cb, items);
+  } catch (err) {
+    if (action === 'orders') return jsonp(cb, []);
+    return jsonp(cb, { ok: false, version: 2, error: String(err) });
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    var d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
     if (d.action === 'saveProducts') {
-      var sh0 = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
-      sh0.clear();
-      writeProducts(sh0, d.products || []);
+      saveAllProducts(ss, d.products || []);
       return ok({ status: 'ok', count: (d.products || []).length });
     }
 
     if (d.action === 'upsertProduct' && d.product) {
-      var sh1 = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
-      var id = String(d.product.id);
-      var row = findProductRow(sh1, id);
-      if (row) {
-        var last = Math.max(2, sh1.getLastColumn());
-        sh1.getRange(row, 2, 1, last - 1).clearContent();
-        writeProductAt(sh1, row, d.product);
-      } else {
-        writeProductAt(sh1, sh1.getLastRow() + 1, d.product);
+      if (String(d.product.id).indexOf('__order__') === 0 && d.product.order) {
+        saveOrder(ss, d.product.order);
+        return ok({ status: 'ok', action: 'upsertOrderBridge', id: String(d.product.order.id) });
       }
-      return ok({ status: 'ok', action: 'upsert', id: id });
+      upsertProduct(ss, d.product);
+      return ok({ status: 'ok', action: 'upsert', id: String(d.product.id) });
     }
 
     if (d.action === 'deleteProduct') {
+      if (String(d.id).indexOf('__order__') === 0) {
+        var oid = String(d.id).slice(9);
+        deleteOrder(ss, oid);
+        return ok({ status: 'ok', action: 'deleteOrderBridge', id: oid });
+      }
       var sh2 = ss.getSheetByName(PRODUCT_SHEET);
-      var row2 = sh2 && findProductRow(sh2, String(d.id));
+      var row2 = sh2 && findRowById(sh2, String(d.id));
       if (row2) sh2.deleteRow(row2);
       return ok({ status: 'ok', action: 'delete', id: String(d.id) });
     }
 
-    var os = ss.getSheetByName(ORDER_SHEET) || ss.insertSheet(ORDER_SHEET);
-    if (os.getLastRow() === 0) {
-      os.appendRow(['Order ID','Date','Customer','Phone','Email','Address','Governorate','Shipping','Payment','Items','Total','Status']);
+    if (d.action === 'updateOrder') {
+      var changed = updateOrder(ss, String(d.id || ''), d.status, d.paymentStatus);
+      return ok({ status: changed ? 'ok' : 'not_found', action: 'updateOrder', id: String(d.id) });
     }
-    os.appendRow([
-      d.id || '', d.date || '',
-      (d.customer && d.customer.name) || '', (d.customer && d.customer.phone) || '',
-      (d.customer && d.customer.email) || '', (d.customer && d.customer.address) || '',
-      d.governorate || '', d.shipping || 0, (d.payment && d.payment.method) || '',
-      (d.items || []).map(function (i) { return i.name + (i.color ? ' [' + i.color + ']' : '') + (i.size ? ' [' + i.size + ']' : '') + ' x' + i.qty; }).join(' | '),
-      d.total || 0, 'new'
-    ]);
-    return ok({ status: 'ok' });
+
+    if (d.action === 'deleteOrder') {
+      deleteOrder(ss, String(d.id || ''));
+      return ok({ status: 'ok', action: 'deleteOrder', id: String(d.id) });
+    }
+
+    // Plain order payload (no action, or action === 'order' / 'saveOrder')
+    if (!d.action || d.action === 'order' || d.action === 'saveOrder') {
+      if (d && d.id) {
+        saveOrder(ss, d);
+        return ok({ status: 'ok', action: 'order', id: String(d.id) });
+      }
+      return ok({ status: 'error', message: 'missing_order_id' });
+    }
+
+    return ok({ status: 'error', message: 'unknown_action' });
   } catch (err) {
     return ok({ status: 'error', message: String(err) });
+  } finally {
+    try { lock.releaseLock(); } catch (err2) {}
   }
 }
+
+/* ---------------- Catalog (Products sheet) ---------------- */
+
+function readCatalog() {
+  var products = [];
+  var settings = null;
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PRODUCT_SHEET);
+  if (sh && sh.getLastRow() > 0) {
+    var rows = sh.getDataRange().getValues();
+    rows.forEach(function (r) {
+      if (!r || !r[0]) return;
+      try {
+        var obj = parseRowObject(r);
+        if (!obj) return;
+        if (String(obj.id).indexOf('__order__') === 0) return;
+        if (String(obj.id) === '__settings__') settings = obj;
+        else products.push(obj);
+      } catch (err) {}
+    });
+  }
+  return { products: products, settings: settings };
+}
+
+function parseRowObject(r) {
+  var p = JSON.parse(r.slice(1).join(''));
+  if (!p || !p.id) return null;
+  if (p.__pad !== undefined) delete p.__pad;
+  return p;
+}
+
+function saveAllProducts(ss, products) {
+  var sh = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
+  products = (products || []).filter(function (p) { return p && String(p.id).indexOf('__order__') !== 0; });
+  var hasSettings = products.some(function (p) { return p && String(p.id) === '__settings__'; });
+  if (!hasSettings) {
+    var current = readCatalog();
+    if (current.settings) products.push(current.settings);
+  }
+  products = products.map(function (p) { return materializeObject(p); });
+  var rows = products.map(function (p) { return jsonToRow(p); });
+  var maxCols = 2;
+  rows.forEach(function (r) { maxCols = Math.max(maxCols, r.length); });
+  ensureColumns(sh, maxCols);
+  sh.clearContents();
+  if (!rows.length) return;
+  ensureRows(sh, rows.length);
+  rows.forEach(function (r, i) {
+    sh.getRange(i + 1, 1, 1, r.length).setValues([r]);
+  });
+}
+
+function upsertProduct(ss, p) {
+  var sh = ss.getSheetByName(PRODUCT_SHEET) || ss.insertSheet(PRODUCT_SHEET);
+  p = materializeObject(p);
+  var id = String(p.id);
+  var rowData = jsonToRow(p);
+  ensureColumns(sh, rowData.length);
+  var row = findRowById(sh, id);
+  if (!row) {
+    row = sh.getLastRow() + 1;
+    ensureRows(sh, row);
+  }
+  writeRow(sh, row, rowData);
+}
+
+function writeRow(sh, row, rowData) {
+  var lastCol = Math.max(sh.getMaxColumns(), sh.getLastColumn(), rowData.length);
+  try { sh.getRange(row, 1, 1, lastCol).clearContent(); } catch (err) {}
+  sh.getRange(row, 1, 1, rowData.length).setValues([rowData]);
+}
+
+function ensureColumns(sh, needed) {
+  var max = sh.getMaxColumns();
+  if (needed > max) sh.insertColumnsAfter(max, needed - max + 2);
+}
+
+function ensureRows(sh, needed) {
+  var max = sh.getMaxRows();
+  if (needed > max) sh.insertRowsAfter(max, needed - max + 5);
+}
+
+function findRowById(sh, id, skipHeader) {
+  var last = sh.getLastRow();
+  if (last < 1) return null;
+  var vals = sh.getRange(1, 1, last, 1).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var v = String(vals[i][0]);
+    if (skipHeader && i === 0 && (v === 'Order ID' || v === 'id')) continue;
+    if (v === id) return i + 1;
+  }
+  return null;
+}
+
+/* ---------------- Orders sheet ---------------- */
+
+function saveOrder(ss, order) {
+  order = materializeObject(order);
+  var sh = ss.getSheetByName(ORDER_SHEET) || ss.insertSheet(ORDER_SHEET);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(['Order ID','Date','Customer','Phone','Email','Address','Governorate','Shipping','Payment','Items','Total','Status']);
+  }
+  var rowData = orderToRow(order);
+  ensureColumns(sh, rowData.length);
+  var row = findRowById(sh, String(order.id), true);
+  if (!row) {
+    row = sh.getLastRow() + 1;
+    ensureRows(sh, row);
+  }
+  writeRow(sh, row, rowData);
+  deleteBridgeOrderRow(ss, String(order.id));
+}
+
+function deleteOrder(ss, id) {
+  var osh = ss.getSheetByName(ORDER_SHEET);
+  var orow = osh && findRowById(osh, String(id), true);
+  if (orow) osh.deleteRow(orow);
+  deleteBridgeOrderRow(ss, String(id));
+}
+
+function deleteBridgeOrderRow(ss, id) {
+  var psh = ss.getSheetByName(PRODUCT_SHEET);
+  if (!psh) return;
+  var row = findRowById(psh, '__order__' + String(id));
+  if (row) psh.deleteRow(row);
+}
+
+function readBridgeOrders() {
+  var out = [];
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PRODUCT_SHEET);
+  if (!sh || sh.getLastRow() < 1) return out;
+  var rows = sh.getDataRange().getValues();
+  rows.forEach(function (r) {
+    if (!r || !r[0]) return;
+    if (String(r[0]).indexOf('__order__') !== 0) return;
+    try {
+      var obj = parseRowObject(r);
+      if (obj && obj.order && obj.order.id) out.push(obj.order);
+    } catch (err) {}
+  });
+  return out;
+}
+
+function orderToRow(order) {
+  var c = order.customer || {};
+  var pm = order.payment || {};
+  var items = (order.items || []).map(function (i) {
+    return i.name + (i.color ? ' [' + i.color + ']' : '') + (i.size ? ' [' + i.size + ']' : '') + ' x' + i.qty;
+  }).join(' | ');
+  var base = [
+    order.id || '',
+    order.date || '',
+    c.name || '', c.phone || '', c.email || '', c.address || '',
+    order.governorate || '', Number(order.shipping) || 0, pm.method || '',
+    items, Number(order.total) || 0, order.status || 'new'
+  ];
+  var chunks = jsonChunks(order);
+  return base.concat(chunks);
+}
+
+function jsonChunks(obj) {
+  var s = safeJson(obj);
+  var out = [];
+  for (var j = 0; j < s.length; j += CHUNK) out.push(s.substr(j, CHUNK));
+  return out;
+}
+
+function readOrders(includeProof) {
+  var out = [];
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ORDER_SHEET);
+  if (!sh || sh.getLastRow() < 1) return out;
+  var rows = sh.getDataRange().getValues();
+  rows.forEach(function (r, idx) {
+    if (!r || !r[0]) return;
+    var id = String(r[0]);
+    if (idx === 0 && (id === 'Order ID' || id === 'id')) return;
+    var order = null;
+    try {
+      var raw = r.slice(12).join('');
+      if (raw) {
+        order = JSON.parse(raw);
+        if (order && order.__pad !== undefined) delete order.__pad;
+      }
+    } catch (err) { order = null; }
+    if (!order) {
+      var legacyItems = String(r[9] || '');
+      order = {
+        id: id,
+        date: r[1] instanceof Date ? r[1].toISOString() : String(r[1] || ''),
+        customer: { name: String(r[2] || ''), phone: String(r[3] || ''), email: String(r[4] || ''), address: String(r[5] || '') },
+        governorate: String(r[6] || ''),
+        shipping: Number(r[7]) || 0,
+        payment: { method: String(r[8] || ''), status: 'pending', hasProof: false },
+        items: [],
+        legacyItems: legacyItems,
+        total: Number(r[10]) || 0,
+        status: String(r[11] || 'new')
+      };
+    } else {
+      if (!order.status) order.status = String(r[11] || 'new');
+      else if (r[11] && String(r[11]) !== 'new' && order.status === 'new') order.status = String(r[11]);
+    }
+    if (!includeProof) {
+      if (order.payment && order.payment.proof) {
+        order.payment.hasProof = true;
+        delete order.payment.proof;
+      } else if (order.payment && order.payment.proof === '') {
+        delete order.payment.proof;
+      }
+    }
+    out.push(order);
+  });
+  // Merge legacy bridge orders (stored temporarily inside Products sheet).
+  var map = {};
+  out.forEach(function (o) { map[String(o.id)] = o; });
+  readBridgeOrders().forEach(function (bo) {
+    var id = String(bo.id);
+    var existing = map[id];
+    if (!existing || !existing.items || !existing.items.length || !existing.payment || (!existing.payment.proof && !existing.payment.hasProof)) {
+      map[id] = bo;
+    }
+  });
+  out = Object.keys(map).map(function (k) { return map[k]; });
+  if (!includeProof) {
+    out.forEach(function (order) {
+      if (order.payment && order.payment.proof) {
+        order.payment.hasProof = true;
+        delete order.payment.proof;
+      }
+    });
+  }
+  out.sort(function (a, b) {
+    var da = new Date(a.date || 0).getTime() || 0;
+    var db = new Date(b.date || 0).getTime() || 0;
+    return db - da;
+  });
+  return out;
+}
+
+function readOrderById(id, includeProof) {
+  var list = readOrders(includeProof);
+  for (var i = 0; i < list.length; i++) {
+    if (String(list[i].id) === id) return list[i];
+  }
+  return null;
+}
+
+function updateOrder(ss, id, status, paymentStatus) {
+  var sh = ss.getSheetByName(ORDER_SHEET);
+  if (!sh) return false;
+  var row = findRowById(sh, id, true);
+  if (!row) return false;
+  var values = sh.getRange(row, 1, 1, sh.getLastColumn()).getValues()[0];
+  var order = null;
+  try {
+    var raw = values.slice(12).join('');
+    if (raw) order = JSON.parse(raw);
+  } catch (err) { order = null; }
+  if (!order) {
+    var legacy = readOrders(true);
+    for (var i = 0; i < legacy.length; i++) if (String(legacy[i].id) === id) order = legacy[i];
+  }
+  if (!order) return false;
+  if (status) order.status = status;
+  if (paymentStatus) {
+    if (!order.payment) order.payment = {};
+    order.payment.status = paymentStatus;
+  }
+  writeRow(sh, row, orderToRow(order));
+  deleteBridgeOrderRow(ss, id);
+  return true;
+}
+
+/* ---------------- Sheet helpers ---------------- */
 
 function safeJson(p) {
   for (var n = 0; n <= 500; n++) {
@@ -90,23 +490,6 @@ function jsonToRow(p) {
   var s = safeJson(p), row = [String(p.id)];
   for (var j = 0; j < s.length; j += CHUNK) row.push(s.substr(j, CHUNK));
   return row;
-}
-
-function writeProducts(sh, products) {
-  products.forEach(function (p) { sh.appendRow(jsonToRow(p)); });
-}
-
-function writeProductAt(sh, row, p) {
-  var rowData = jsonToRow(p);
-  sh.getRange(row, 1, 1, rowData.length).setValues([rowData]);
-}
-
-function findProductRow(sh, id) {
-  var vals = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).getValues();
-  for (var i = 0; i < vals.length; i++) {
-    if (String(vals[i][0]) === id) return i + 1;
-  }
-  return null;
 }
 
 function ok(o) {
